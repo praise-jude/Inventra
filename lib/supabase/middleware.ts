@@ -89,13 +89,32 @@ export async function updateSession(request: NextRequest) {
   // without this check, a user with MFA enabled could skip the login
   // page's challenge screen entirely by navigating straight to a
   // protected route in a new tab right after entering their password.
-  let needsMfaStepUp = false;
-  try {
-    const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    needsMfaStepUp = aal?.nextLevel === "aal2" && aal.nextLevel !== aal.currentLevel;
-  } catch (err) {
-    console.error("[Inventra middleware] mfa.getAuthenticatorAssuranceLevel() failed:", err);
-  }
+  //
+  // Fired concurrently with the access-gate RPC below instead of
+  // sequentially — neither depends on the other's result. The gate RPC is
+  // only actually requested when this request will use it (skipped for
+  // auth routes and /admin, matching the isAuthRoute/ADMIN_ROUTE checks
+  // that used to gate it further down), so this doesn't waste a round
+  // trip on paths that never needed the gate anyway. The one remaining
+  // waste case — an MFA step-up redirect firing right after — still
+  // requested the gate concurrently for nothing, but that's rare enough
+  // to accept for cutting a full round trip off the common path.
+  const needsGate = !isAuthRoute && !path.startsWith(ADMIN_ROUTE);
+  const [aalResult, gateResult] = await Promise.all([
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch((err) => {
+      console.error("[Inventra middleware] mfa.getAuthenticatorAssuranceLevel() failed:", err);
+      return null;
+    }),
+    needsGate
+      ? Promise.resolve(supabase.rpc("get_access_gate_state")).catch((err) => {
+          console.error("[Inventra middleware] get_access_gate_state failed:", err);
+          return null;
+        })
+      : Promise.resolve(null),
+  ]);
+
+  const aal = aalResult?.data;
+  const needsMfaStepUp = aal?.nextLevel === "aal2" && aal.nextLevel !== aal.currentLevel;
   if (needsMfaStepUp && path !== "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
@@ -118,13 +137,8 @@ export async function updateSession(request: NextRequest) {
     // failure here falls through without redirecting — requireProfile()
     // and the (onboarding) layout's own checks re-verify this server-side
     // on the actual page, this is just a fast-path redirect optimization.
-    let gate: { profile_exists?: boolean; terms_accepted?: boolean; country?: string | null } | null = null;
-    try {
-      const { data } = await supabase.rpc("get_access_gate_state");
-      gate = data;
-    } catch (err) {
-      console.error("[Inventra middleware] get_access_gate_state failed:", err);
-    }
+    const gate: { profile_exists?: boolean; terms_accepted?: boolean; country?: string | null } | null =
+      gateResult?.data ?? null;
 
     // Make sure signup/OAuth onboarding gaps (business country/currency,
     // terms acceptance) are filled in before letting the user any further

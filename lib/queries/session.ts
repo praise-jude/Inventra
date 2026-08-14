@@ -15,29 +15,29 @@ export const requireProfile = cache(async (): Promise<{ profile: Profile; org: O
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
+  // Single embedded select instead of two sequential round trips — same
+  // join pattern already used elsewhere (lib/queries/dashboard.ts's
+  // getRecentActivity, sales.ts's getSaleDetail), profiles.org_id is the
+  // only FK to organizations so there's no ambiguity to disambiguate.
+  const { data: profileRow } = await supabase
     .from("profiles")
-    .select("*")
+    .select("*, organizations(*)")
     .eq("id", user.id)
-    .single<Profile>();
-  if (!profile) redirect("/login");
-  if (profile.suspended_at) {
+    .single<Profile & { organizations: Organization }>();
+  if (!profileRow) redirect("/login");
+  if (profileRow.suspended_at) {
     await supabase.auth.signOut();
     redirect("/login?suspended=1");
   }
-  if (profile.rejected_at) {
+  if (profileRow.rejected_at) {
     await supabase.auth.signOut();
     redirect("/login?rejected=1");
   }
-  if (profile.status === "awaiting_approval") {
+  if (profileRow.status === "awaiting_approval") {
     redirect("/pending-approval");
   }
 
-  const { data: org } = await supabase
-    .from("organizations")
-    .select("*")
-    .eq("id", profile.org_id)
-    .single<Organization>();
+  const { organizations: org, ...profile } = profileRow;
   if (!org) redirect("/login");
 
   return { profile, org };

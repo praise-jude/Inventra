@@ -10,9 +10,17 @@ import { EntitlementsProvider } from "@/components/billing/EntitlementsProvider"
 import { Shell } from "@/components/app/Shell";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { profile, org } = await requireProfile();
   const supabase = await createClient();
-  const [stockBadge, entitlements, canViewSupplyRecords] = await Promise.all([
+  // requireProfile() runs concurrently with the other three instead of
+  // being awaited first — none of them read profile/org, they're scoped
+  // entirely by the request's own session cookie via RLS, so there's no
+  // real dependency forcing this to be sequential. Cuts one full
+  // requireProfile() round trip off every protected-route page load. If
+  // requireProfile() redirects (suspended/rejected/awaiting-approval —
+  // rare), the other three still resolve but their results are simply
+  // discarded along with this render.
+  const [{ profile, org }, stockBadge, entitlements, canViewSupplyRecords] = await Promise.all([
+    requireProfile(),
     getStockBadgeCounts(),
     getEntitlements(),
     supabase.rpc("has_permission", { p_module: "supply_records", p_action: "view" }).then((r) => r.data === true),
