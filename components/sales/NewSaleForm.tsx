@@ -339,7 +339,7 @@ export function NewSaleForm({
         </div>
         {error && <p className="mt-3 text-[13px] font-medium text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2.5">
-          <Button type="submit" disabled={saving || cart.length === 0}>
+          <Button type="submit" loading={saving} disabled={cart.length === 0}>
             {saving ? "Recording…" : "Record sale"}
           </Button>
         </div>

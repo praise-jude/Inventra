@@ -151,26 +151,27 @@ export async function performRecordSale(
     throw new Error("Could not record the sale.");
   }
 
-  const { error: payError } = await supabase
-    .from("sale_payments")
-    .insert({ org_id: orgId, sale_id: sale.id, method: input.paymentMethod, amount: total });
+  // Neither depends on the other's result, both only need sale.id — was
+  // sequential (payment, then stock), now parallel.
+  const [{ error: payError }, { error: movementError }] = await Promise.all([
+    supabase.from("sale_payments").insert({ org_id: orgId, sale_id: sale.id, method: input.paymentMethod, amount: total }),
+    supabase.from("stock_movements").insert(
+      lines.map((l) => ({
+        org_id: orgId,
+        product_id: l.productId,
+        warehouse_id: l.warehouseId,
+        type: "sale",
+        qty_delta: -l.qty,
+        unit_price: l.unitPrice,
+        sale_id: sale.id,
+        created_by: userId,
+      })),
+    ),
+  ]);
   if (payError) {
     logError({ feature: "Sales", action: "recordSale" }, "payment insert failed", payError);
     throw new Error("Could not record the sale's payment.");
   }
-
-  const { error: movementError } = await supabase.from("stock_movements").insert(
-    lines.map((l) => ({
-      org_id: orgId,
-      product_id: l.productId,
-      warehouse_id: l.warehouseId,
-      type: "sale",
-      qty_delta: -l.qty,
-      unit_price: l.unitPrice,
-      sale_id: sale.id,
-      created_by: userId,
-    })),
-  );
   if (movementError) {
     logError({ feature: "Sales", action: "recordSale" }, "stock_movements insert failed", movementError);
     throw new Error("Could not update stock for this sale.");
@@ -184,7 +185,11 @@ export async function performRecordSale(
   revalidatePath("/products");
   revalidatePath("/inventory");
 
-  await logAudit({
+  // Fire-and-forget, matching royal-inventra's lib/actions/sales.ts — the
+  // sale is already fully committed (sales+payments+stock_movements all
+  // succeeded) by this point; an audit-log write is compliance bookkeeping,
+  // not something the cashier should wait on.
+  void logAudit({
     orgId,
     actorId: userId,
     actorName,

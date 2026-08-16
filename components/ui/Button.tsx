@@ -2,6 +2,7 @@ import { ButtonHTMLAttributes } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "ghost";
+  loading?: boolean;
 }
 
 const base =
@@ -13,6 +14,24 @@ const variants: Record<NonNullable<ButtonProps["variant"]>, string> = {
   ghost: "border-none bg-transparent text-text-2 hover:bg-hover",
 };
 
-export function Button({ variant = "primary", className = "", ...props }: ButtonProps) {
-  return <button className={`${base} ${variants[variant]} h-[44px] px-4 ${className}`} {...props} />;
+// Mirrors royal-inventra/src/components/ui/button.tsx's loading prop — this
+// one never actually had it despite that file's own comment claiming to
+// mirror it. During a wait, dimmed text alone reads as sluggish; a visible
+// spinner reads as "working."
+function Spinner() {
+  return (
+    <svg className="h-[15px] w-[15px] animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+      <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 0 1 8-8V0C5.373 0 0 5.373 0 12h4Z" />
+    </svg>
+  );
+}
+
+export function Button({ variant = "primary", loading = false, disabled, className = "", children, ...props }: ButtonProps) {
+  return (
+    <button className={`${base} ${variants[variant]} h-[44px] px-4 ${className}`} disabled={disabled || loading} {...props}>
+      {loading && <Spinner />}
+      {children}
+    </button>
+  );
 }
