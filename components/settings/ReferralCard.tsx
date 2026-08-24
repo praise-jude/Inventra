@@ -7,6 +7,7 @@ interface ReferredOrg {
   id: string;
   name: string;
   created_at: string;
+  referrer?: { first_name: string; last_name: string } | null;
 }
 
 // Track-only for now (no reward mechanics) — just makes the org's own code
@@ -78,7 +79,14 @@ export function ReferralCard({ code, referredOrgs }: { code: string; referredOrg
           <ul className="flex flex-col gap-1.5">
             {referredOrgs.map((r) => (
               <li key={r.id} className="flex items-center justify-between text-[13px]">
-                <span className="text-text">{r.name}</span>
+                <span className="text-text">
+                  {r.name}
+                  {r.referrer && (
+                    <span className="ml-1.5 text-[12px] text-muted">
+                      via {r.referrer.first_name} {r.referrer.last_name}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[12px] text-muted">{new Date(r.created_at).toLocaleDateString("en-US")}</span>
               </li>
             ))}

@@ -7,11 +7,15 @@ export default async function GeneralSettingsPage() {
   const { profile, org } = await requireAdminProfile();
 
   const supabase = await createClient();
-  const { data: referredOrgs } = await supabase
+  const { data: referredOrgsRaw } = await supabase
     .from("organizations")
-    .select("id, name, created_at")
+    .select("id, name, created_at, referrer:profiles!referred_by_profile_id(first_name, last_name)")
     .eq("referred_by_org_id", org.id)
     .order("created_at", { ascending: false });
+  const referredOrgs = (referredOrgsRaw ?? []).map((r) => ({
+    ...r,
+    referrer: (r.referrer as unknown as { first_name: string; last_name: string }[])[0] ?? null,
+  }));
 
   return (
     <div className="flex flex-col gap-4.5">
@@ -25,7 +29,7 @@ export default async function GeneralSettingsPage() {
         taxRate={Number(org.tax_rate)}
         themePreference={profile.theme_preference}
       />
-      <ReferralCard code={org.referral_code} referredOrgs={referredOrgs ?? []} />
+      <ReferralCard code={org.referral_code} referredOrgs={referredOrgs} />
     </div>
   );
 }

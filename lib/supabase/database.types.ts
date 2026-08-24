@@ -52,6 +52,7 @@ export interface Organization {
   trial_ends_at: string;
   referral_code: string;
   referred_by_org_id: string | null;
+  referred_by_profile_id: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -64,6 +65,7 @@ export interface Profile {
   email: string;
   role: UserRole;
   status: MemberStatus;
+  referral_code: string;
   theme_preference: string;
   terms_accepted: boolean;
   terms_version: string | null;
