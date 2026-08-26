@@ -177,10 +177,26 @@ export async function updateSession(request: NextRequest) {
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);
     }
-  } else if ((path === "/login" || path === "/signup") && !needsMfaStepUp) {
+  } else if (
+    (path === "/login" || path === "/signup") &&
+    !needsMfaStepUp &&
+    !request.nextUrl.searchParams.has("suspended") &&
+    !request.nextUrl.searchParams.has("rejected")
+  ) {
     // Already fully authenticated — bounce to the app. Skipped while an
     // MFA step-up is still pending, or this would infinite-loop against
-    // the needsMfaStepUp redirect-to-/login above.
+    // the needsMfaStepUp redirect-to-/login above. Also skipped for
+    // ?suspended=1/?rejected=1: requireProfile() (lib/queries/session.ts)
+    // sends a suspended/rejected profile here on every protected-route
+    // visit even though their Supabase session is still perfectly valid —
+    // suspension is an app-level profile flag, not an auth-level ban, and
+    // get_access_gate_state() has no visibility into it. Without this
+    // guard, this branch would bounce that still-authenticated request
+    // straight back to /dashboard, which requireProfile() sends right
+    // back here — a real, fully server-side infinite redirect loop for
+    // any suspended or rejected account. (Found by code inspection while
+    // investigating a different reported redirect loop; no account was
+    // actually in this state at the time.)
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
     return NextResponse.redirect(url);
