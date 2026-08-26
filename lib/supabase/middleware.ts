@@ -29,6 +29,20 @@ const ONBOARDING_ROUTE = "/onboarding/complete";
 const ADMIN_ROUTE = "/admin";
 
 export async function updateSession(request: NextRequest) {
+  // Speculative — the app router fires these ahead of a real navigation and
+  // discards the response if the user never clicks through. Running the
+  // Supabase session check here too meant every navigation could spawn
+  // several concurrent auth.getUser() calls sharing one refresh-token
+  // cookie; since Supabase rotates refresh tokens on use, the losers got
+  // "Refresh Token Not Found" and redirected to /login while a sibling
+  // request that won the race redirected back to /dashboard — a real
+  // incident on 2026-08-26 09:16 UTC that read as an infinite redirect
+  // loop. The real navigation request (no prefetch header) still runs the
+  // full check below, so skipping it here doesn't weaken auth.
+  if (request.headers.get("next-router-prefetch") || request.headers.get("purpose") === "prefetch") {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
 
   const supabase = createServerClient(
