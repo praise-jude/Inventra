@@ -17,11 +17,18 @@ export const requireProfile = cache(async (): Promise<{ profile: Profile; org: O
 
   // Single embedded select instead of two sequential round trips — same
   // join pattern already used elsewhere (lib/queries/dashboard.ts's
-  // getRecentActivity, sales.ts's getSaleDetail), profiles.org_id is the
-  // only FK to organizations so there's no ambiguity to disambiguate.
+  // getRecentActivity, sales.ts's getSaleDetail). Must name the FK
+  // explicitly: 20260824120000_user_referral_codes.sql added
+  // organizations.referred_by_profile_id -> profiles.id, a second FK
+  // between these two tables, so a bare `organizations(*)` embed is
+  // ambiguous to PostgREST (PGRST201) and fails on every call - every
+  // signed-in request hit the `!profileRow` branch below and got bounced
+  // to /login, which middleware immediately bounced back since the
+  // session was still valid, looping forever. Confirmed directly against
+  // the REST API on 2026-08-26.
   const { data: profileRow } = await supabase
     .from("profiles")
-    .select("*, organizations(*)")
+    .select("*, organizations!profiles_org_id_fkey(*)")
     .eq("id", user.id)
     .single<Profile & { organizations: Organization }>();
   if (!profileRow) redirect("/login");
