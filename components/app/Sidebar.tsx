@@ -46,6 +46,7 @@ export function Sidebar({
   canViewSupplyRecords,
   role,
   hiddenPaths,
+  isPlatformAdmin,
   open,
   onNavigate,
 }: {
@@ -64,6 +65,8 @@ export function Sidebar({
   canViewSupplyRecords: boolean;
   role: string;
   hiddenPaths: string[];
+  // Only the PLATFORM_ADMIN_EMAILS accounts; never an org's own owner/admin.
+  isPlatformAdmin: boolean;
   open: boolean;
   onNavigate: () => void;
 }) {
@@ -156,6 +159,19 @@ export function Sidebar({
             </Link>
           );
         })}
+        {isPlatformAdmin && (
+          <Link
+            href="/admin"
+            onClick={onNavigate}
+            title={collapsed ? "Admin control center" : undefined}
+            className={`mt-3 flex items-center gap-2.5 rounded-[9px] border border-accent px-2.5 py-2 text-[13.5px] font-semibold text-accent-text hover:bg-accent-weak ${collapsed ? "justify-center" : ""}`}
+          >
+            <span aria-hidden="true" className="w-[18px] text-center text-[15px]">
+              👑
+            </span>
+            {!collapsed && <span className="flex-1">Admin control center</span>}
+          </Link>
+        )}
       </nav>
       {!collapsed && tier === "free" && (
         <div className="border-t border-border p-2.5">

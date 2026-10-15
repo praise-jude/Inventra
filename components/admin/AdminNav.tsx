@@ -11,7 +11,8 @@ const TABS = [
   { href: "/admin/accounts", label: "Accounts" },
   { href: "/admin/features", label: "Feature switches" },
   { href: "/admin/api", label: "API platform" },
-  { href: "/admin/activity", label: "Activity log" },
+  { href: "/admin/business-activity", label: "Business activity" },
+  { href: "/admin/activity", label: "Admin log" },
   { href: "/admin/support", label: "Support settings" },
 ];
 

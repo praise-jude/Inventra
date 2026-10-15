@@ -488,3 +488,52 @@ export async function getAdminActions(limit = 200): Promise<AdminActionRow[]> {
     createdAt: a.created_at,
   }));
 }
+
+export interface BusinessActivityRow {
+  id: string;
+  orgId: string;
+  orgName: string;
+  actorName: string | null;
+  actorRole: string | null;
+  action: string;
+  module: string | null;
+  entityLabel: string | null;
+  branchName: string | null;
+  device: string | null;
+  createdAt: string;
+}
+
+// Every business's own audit trail (what owners and staff did inside the
+// app), across all organizations, newest first.
+export async function getBusinessActivity(opts: { orgId?: string; module?: string; q?: string; page: number; pageSize?: number }) {
+  const admin = createAdminClient();
+  const size = opts.pageSize ?? 100;
+  let q = admin
+    .from("audit_logs")
+    .select("id, org_id, actor_name, actor_role, action, module, entity_label, branch_name, device, created_at", { count: "exact" })
+    .order("created_at", { ascending: false })
+    .range(opts.page * size, opts.page * size + size - 1);
+  if (opts.orgId) q = q.eq("org_id", opts.orgId);
+  if (opts.module) q = q.eq("module", opts.module);
+  const term = opts.q?.trim().replace(/[%_,()\\]/g, " ");
+  if (term) q = q.or(`actor_name.ilike.%${term}%,action.ilike.%${term}%,entity_label.ilike.%${term}%`);
+  const [{ data, count }, { data: orgs }] = await Promise.all([q, admin.from("organizations").select("id, name").order("name")]);
+  const names = new Map((orgs ?? []).map((o) => [o.id, o.name]));
+  return {
+    total: count ?? 0,
+    orgs: (orgs ?? []).map((o) => ({ id: o.id, name: o.name })),
+    rows: (data ?? []).map((r) => ({
+      id: r.id,
+      orgId: r.org_id,
+      orgName: names.get(r.org_id) ?? "Deleted business",
+      actorName: r.actor_name,
+      actorRole: r.actor_role,
+      action: r.action,
+      module: r.module,
+      entityLabel: r.entity_label,
+      branchName: r.branch_name,
+      device: r.device,
+      createdAt: r.created_at,
+    })) as BusinessActivityRow[],
+  };
+}

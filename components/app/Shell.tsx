@@ -19,6 +19,7 @@ export function Shell({
   initialTheme,
   role,
   hiddenPaths,
+  isPlatformAdmin,
   children,
 }: {
   orgName: string;
@@ -32,6 +33,7 @@ export function Shell({
   role: string;
   // App modules switched off in the platform admin center.
   hiddenPaths: string[];
+  isPlatformAdmin: boolean;
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -78,6 +80,7 @@ export function Shell({
         canViewSupplyRecords={canViewSupplyRecords}
         role={role}
         hiddenPaths={hiddenPaths}
+        isPlatformAdmin={isPlatformAdmin}
         open={sidebarOpen}
         onNavigate={() => setSidebarOpen(false)}
       />

@@ -55,6 +55,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               initialTheme={initialTheme}
               role={profile.role}
               hiddenPaths={disabledPaths(disabledFlags)}
+              isPlatformAdmin={(process.env.PLATFORM_ADMIN_EMAILS ?? "")
+                .split(",")
+                .map((e) => e.trim().toLowerCase())
+                .includes(profile.email.toLowerCase())}
             >
               {children}
             </Shell>
