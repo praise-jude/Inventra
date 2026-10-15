@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useToast } from "@/components/app/ToastProvider";
 import { Sidebar } from "@/components/app/Sidebar";
 import { Topbar } from "@/components/app/Topbar";
 import { CommandPalette } from "@/components/app/CommandPalette";
@@ -16,6 +18,7 @@ export function Shell({
   firstName,
   initialTheme,
   role,
+  hiddenPaths,
   children,
 }: {
   orgName: string;
@@ -27,6 +30,8 @@ export function Shell({
   firstName: string;
   initialTheme: "light" | "dark";
   role: string;
+  // App modules switched off in the platform admin center.
+  hiddenPaths: string[];
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -56,6 +61,9 @@ export function Shell({
 
   return (
     <div className="flex min-h-screen">
+      <Suspense>
+        <UnavailableNotice />
+      </Suspense>
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
@@ -69,6 +77,7 @@ export function Shell({
         inventoryBadge={inventoryBadge}
         canViewSupplyRecords={canViewSupplyRecords}
         role={role}
+        hiddenPaths={hiddenPaths}
         open={sidebarOpen}
         onNavigate={() => setSidebarOpen(false)}
       />
@@ -91,4 +100,15 @@ export function Shell({
       {paletteOpen && <CommandPalette onClose={() => setPaletteOpen(false)} onToggleTheme={toggleTheme} />}
     </div>
   );
+}
+
+// The proxy redirects switched-off modules to /dashboard?unavailable=1.
+function UnavailableNotice() {
+  const params = useSearchParams();
+  const flash = useToast();
+  const unavailable = params.get("unavailable") === "1";
+  useEffect(() => {
+    if (unavailable) flash("That feature is currently unavailable.");
+  }, [unavailable, flash]);
+  return null;
 }

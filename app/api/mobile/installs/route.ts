@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { geoFromHeaders } from "@/lib/analytics/geo";
+import { isFeatureEnabled } from "@/lib/feature-flags-server";
 
 // Called by the mobile app on every launch (royal-inventra
 // src/lib/install-tracking.ts). The first call for an installId is a new
@@ -12,6 +13,7 @@ import { geoFromHeaders } from "@/lib/analytics/geo";
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export async function POST(req: NextRequest) {
+  if (!(await isFeatureEnabled("install_tracking"))) return NextResponse.json({ ok: true, tracked: false });
   let body: Record<string, unknown>;
   try {
     body = await req.json();

@@ -7,12 +7,20 @@ import { siteUrl } from "@/lib/site-url";
 import { logAudit } from "@/lib/actions/audit";
 import { startCheckout, verifyAndApply } from "@/lib/api-platform/billing";
 import { API_PLANS, WALLET_TOPUP_MAX, WALLET_TOPUP_MIN, type ApiPlanKey } from "@/lib/api-platform/plans";
+import { isFeatureEnabled } from "@/lib/feature-flags-server";
+
+async function requireBillingOpen() {
+  if (!(await isFeatureEnabled("api_billing")) || !(await isFeatureEnabled("api_platform"))) {
+    throw new Error("API plan purchases are paused right now. Please try again later.");
+  }
+}
 
 // Developers area actions — owner/admin only (requireAdminProfile), same
 // tier that manages API keys.
 
 export async function startApiPlanCheckout(planKey: ApiPlanKey): Promise<{ url: string }> {
   const { profile, org } = await requireAdminProfile();
+  await requireBillingOpen();
   const plan = API_PLANS.find((p) => p.key === planKey);
   if (!plan || plan.priceMonthly <= 0) throw new Error("Choose a paid plan.");
   const url = await startCheckout({
@@ -28,6 +36,7 @@ export async function startApiPlanCheckout(planKey: ApiPlanKey): Promise<{ url: 
 
 export async function startWalletTopup(amount: number): Promise<{ url: string }> {
   const { profile, org } = await requireAdminProfile();
+  await requireBillingOpen();
   const naira = Math.round(Number(amount));
   if (!Number.isFinite(naira) || naira < WALLET_TOPUP_MIN || naira > WALLET_TOPUP_MAX) {
     throw new Error(`Top up between ₦${WALLET_TOPUP_MIN.toLocaleString()} and ₦${WALLET_TOPUP_MAX.toLocaleString()}.`);

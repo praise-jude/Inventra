@@ -45,6 +45,7 @@ export function Sidebar({
   inventoryBadge,
   canViewSupplyRecords,
   role,
+  hiddenPaths,
   open,
   onNavigate,
 }: {
@@ -62,6 +63,7 @@ export function Sidebar({
   // a prop rather than being computed here from `role` alone.
   canViewSupplyRecords: boolean;
   role: string;
+  hiddenPaths: string[];
   open: boolean;
   onNavigate: () => void;
 }) {
@@ -77,7 +79,8 @@ export function Sidebar({
     (item) =>
       (!item.adminOnly || isAdmin) &&
       (!item.hideForWarehouse || role !== "warehouse") &&
-      (!item.requiresSupplyView || canViewSupplyRecords),
+      (!item.requiresSupplyView || canViewSupplyRecords) &&
+      !hiddenPaths.some((p) => item.href === p || item.href.startsWith(`${p}/`)),
   );
   const activeHref = [...nav].sort((a, b) => b.href.length - a.href.length).find((item) => pathname.startsWith(item.href))?.href;
 

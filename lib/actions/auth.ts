@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { isFeatureEnabled } from "@/lib/feature-flags-server";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -107,6 +108,11 @@ export interface RegisterAccountInput {
 export type RegisterAccountResult = { ok: true; hasSession: boolean } | { ok: false; error: string };
 
 export async function registerAccount(input: RegisterAccountInput): Promise<RegisterAccountResult> {
+  // Platform admin switch (/admin/features). Staff joining an existing
+  // business via branch code or invite are unaffected.
+  if (!(await isFeatureEnabled("signups"))) {
+    return { ok: false, error: "New sign-ups are paused right now. Please check back soon." };
+  }
   const fullName = input.fullName.trim();
   const email = input.email.trim().toLowerCase();
   const businessName = input.businessName.trim();

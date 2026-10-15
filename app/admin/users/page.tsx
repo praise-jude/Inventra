@@ -2,15 +2,27 @@ import Link from "next/link";
 import { getPlatformUsers, getUserLocationSummary } from "@/lib/queries/platform-analytics";
 import { BarList } from "@/components/admin/BarList";
 import { Panel, StatCard, shortDate } from "@/components/developers/shared";
+import { UserActions } from "@/components/admin/UserActions";
+
+export const dynamic = "force-dynamic";
+
+const STATUS_FILTERS = [
+  { key: "", label: "All users" },
+  { key: "inactive-30", label: "Inactive 30+ days" },
+  { key: "inactive-90", label: "Inactive 90+ days" },
+  { key: "inactive-180", label: "Inactive 180+ days" },
+  { key: "suspended", label: "Suspended" },
+];
 
 const PAGE_SIZE = 50;
 
-export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string }> }) {
-  const { q = "", page: rawPage } = await searchParams;
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; status?: string }> }) {
+  const { q = "", page: rawPage, status = "" } = await searchParams;
   const page = Math.max(0, Number(rawPage) || 0);
-  const [{ rows, total }, locations] = await Promise.all([getPlatformUsers(q, page, PAGE_SIZE), getUserLocationSummary()]);
+  const filters = status.startsWith("inactive-") ? { status: "inactive", inactiveDays: Number(status.split("-")[1]) || 90 } : { status };
+  const [{ rows, total }, locations] = await Promise.all([getPlatformUsers(q, page, PAGE_SIZE, filters), getUserLocationSummary()]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const href = (p: number) => `/admin/users?${new URLSearchParams({ ...(q ? { q } : {}), page: String(p) })}`;
+  const href = (p: number, st = status) => `/admin/users?${new URLSearchParams({ ...(q ? { q } : {}), ...(st ? { status: st } : {}), page: String(p) })}`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -34,6 +46,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
         title="All users"
         action={
           <form className="flex gap-2" action="/admin/users">
+            {status && <input type="hidden" name="status" value={status} />}
             <label htmlFor="user-search" className="sr-only">
               Search users
             </label>
@@ -48,8 +61,20 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
           </form>
         }
       >
+        <div className="flex flex-wrap gap-1.5 border-b border-border-2 px-5 py-3">
+          {STATUS_FILTERS.map((f) => (
+            <Link
+              key={f.key}
+              href={href(0, f.key)}
+              aria-current={status === f.key ? "true" : undefined}
+              className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${status === f.key ? "border-accent bg-accent-weak text-accent-text" : "border-border text-text-2"}`}
+            >
+              {f.label}
+            </Link>
+          ))}
+        </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-[12.5px]">
+          <table className="w-full min-w-[1080px] text-[12.5px]">
             <thead>
               <tr className="text-left text-[11px] font-bold uppercase tracking-[0.03em] text-muted">
                 <th className="px-5 py-2.5">User</th>
@@ -58,7 +83,9 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                 <th className="px-3 py-2.5">Last seen from</th>
                 <th className="px-3 py-2.5">Role</th>
                 <th className="px-3 py-2.5">Last active</th>
-                <th className="px-5 py-2.5">Joined</th>
+                <th className="px-3 py-2.5">Joined</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-5 py-2.5" />
               </tr>
             </thead>
             <tbody>
@@ -82,12 +109,22 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                   </td>
                   <td className="px-3 py-2.5 capitalize">{u.role}</td>
                   <td className="px-3 py-2.5 text-text-2">{shortDate(u.lastActiveAt)}</td>
-                  <td className="px-5 py-2.5 text-text-2">{shortDate(u.createdAt)}</td>
+                  <td className="px-3 py-2.5 text-text-2">{shortDate(u.createdAt)}</td>
+                  <td className="px-3 py-2.5">
+                    {u.suspendedAt ? (
+                      <span className="rounded-[6px] bg-red-weak px-1.5 py-px text-[11px] font-bold text-red">Suspended</span>
+                    ) : (
+                      <span className="rounded-[6px] bg-green-weak px-1.5 py-px text-[11px] font-bold text-green">Active</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-2.5">
+                    <UserActions userId={u.id} email={u.email} suspended={!!u.suspendedAt} isOwner={u.role === "owner"} />
+                  </td>
                 </tr>
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-5 py-8 text-center text-muted">
+                  <td colSpan={9} className="px-5 py-8 text-center text-muted">
                     No users found.
                   </td>
                 </tr>

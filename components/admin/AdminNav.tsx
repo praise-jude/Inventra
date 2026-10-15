@@ -8,7 +8,10 @@ const TABS = [
   { href: "/admin/traffic", label: "Website visitors" },
   { href: "/admin/downloads", label: "App downloads" },
   { href: "/admin/users", label: "Users & locations" },
+  { href: "/admin/accounts", label: "Accounts" },
+  { href: "/admin/features", label: "Feature switches" },
   { href: "/admin/api", label: "API platform" },
+  { href: "/admin/activity", label: "Activity log" },
   { href: "/admin/support", label: "Support settings" },
 ];
 

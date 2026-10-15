@@ -8,6 +8,8 @@ import { WorkspaceProvider } from "@/components/app/CurrencyProvider";
 import { PresenceProvider } from "@/components/app/PresenceProvider";
 import { EntitlementsProvider } from "@/components/billing/EntitlementsProvider";
 import { Shell } from "@/components/app/Shell";
+import { getDisabledFlags } from "@/lib/feature-flags-server";
+import { disabledPaths } from "@/lib/feature-flags";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -19,11 +21,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // requireProfile() redirects (suspended/rejected/awaiting-approval —
   // rare), the other three still resolve but their results are simply
   // discarded along with this render.
-  const [{ profile, org }, stockBadge, entitlements, canViewSupplyRecords] = await Promise.all([
+  const [{ profile, org }, stockBadge, entitlements, canViewSupplyRecords, disabledFlags] = await Promise.all([
     requireProfile(),
     getStockBadgeCounts(),
     getEntitlements(),
     supabase.rpc("has_permission", { p_module: "supply_records", p_action: "view" }).then((r) => r.data === true),
+    getDisabledFlags(),
   ]);
   const cookieStore = await cookies();
   const initialTheme = cookieStore.get("theme")?.value === "dark" ? "dark" : "light";
@@ -51,6 +54,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               firstName={profile.first_name}
               initialTheme={initialTheme}
               role={profile.role}
+              hiddenPaths={disabledPaths(disabledFlags)}
             >
               {children}
             </Shell>

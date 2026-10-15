@@ -213,17 +213,31 @@ export interface PlatformUserRow {
   lastSeenVia: "web" | "app" | null;
   lastActiveAt: string | null;
   createdAt: string;
+  suspendedAt: string | null;
+  orgId: string;
 }
 
-export async function getPlatformUsers(query: string, page: number, pageSize = 50): Promise<{ rows: PlatformUserRow[]; total: number }> {
+export interface UserFilters {
+  // "suspended", or "inactive" = no activity for inactiveDays (and the
+  // account is at least that old)
+  status?: string;
+  inactiveDays?: number;
+}
+
+export async function getPlatformUsers(query: string, page: number, pageSize = 50, filters: UserFilters = {}): Promise<{ rows: PlatformUserRow[]; total: number }> {
   const admin = createAdminClient();
   let q = admin
     .from("profiles")
-    .select("id, first_name, last_name, email, role, status, last_active_at, created_at, org_id, organizations!profiles_org_id_fkey(name, country, state)", { count: "exact" })
+    .select("id, first_name, last_name, email, role, status, last_active_at, created_at, suspended_at, org_id, organizations!profiles_org_id_fkey(name, country, state)", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(page * pageSize, page * pageSize + pageSize - 1);
   const trimmed = query.trim().replace(/[%_,()\\]/g, " ");
   if (trimmed) q = q.or(`email.ilike.%${trimmed}%,first_name.ilike.%${trimmed}%,last_name.ilike.%${trimmed}%`);
+  if (filters.status === "suspended") q = q.not("suspended_at", "is", null);
+  if (filters.status === "inactive") {
+    const cutoff = new Date(Date.now() - (filters.inactiveDays ?? 90) * 86_400_000).toISOString();
+    q = q.lt("created_at", cutoff).or(`last_active_at.is.null,last_active_at.lt.${cutoff}`);
+  }
   const { data, error, count } = await q;
   if (error) {
     console.error("[Inventra] getPlatformUsers failed:", error);
@@ -265,6 +279,8 @@ export async function getPlatformUsers(query: string, page: number, pageSize = 5
         lastSeenVia: seen?.via ?? null,
         lastActiveAt: p.last_active_at,
         createdAt: p.created_at,
+        suspendedAt: p.suspended_at,
+        orgId: p.org_id,
       };
     }),
   };
@@ -375,4 +391,100 @@ export async function getApiPlatformAdminStats(): Promise<ApiPlatformAdminStats>
       .sort((a, b) => b.callsThisMonth - a.callsThisMonth || b.walletBalance - a.walletBalance),
     byService: top(byService, 18),
   };
+}
+
+export interface AdminAccountRow {
+  orgId: string;
+  name: string;
+  ownerEmail: string | null;
+  country: string | null;
+  createdAt: string;
+  members: number;
+  suspendedMembers: number;
+  sales: number;
+  products: number;
+  lastActivityAt: string | null;
+  daysInactive: number | null;
+  appPlan: string;
+  appStatus: string | null;
+  apiPlan: string;
+  paying: boolean;
+}
+
+// Every business with its last activity (latest member activity or sale,
+// whichever is newer) for the Accounts page and its inactive filter.
+export async function getAdminAccounts(opts: { q?: string; inactiveDays?: number; suspendedOnly?: boolean }): Promise<AdminAccountRow[]> {
+  const admin = createAdminClient();
+  const [{ data: orgs }, { data: activity }, { data: owners }, { data: subs }, { data: apis }] = await Promise.all([
+    admin.from("organizations").select("id, name, country, created_at").order("created_at", { ascending: false }).limit(5000),
+    admin.rpc("admin_org_activity"),
+    admin.from("profiles").select("org_id, email").eq("role", "owner"),
+    admin.from("subscriptions").select("org_id, plan_key, status, current_period_end"),
+    admin.from("api_accounts").select("org_id, plan_key, status, current_period_end"),
+  ]);
+  const act = new Map(((activity ?? []) as Record<string, any>[]).map((a) => [a.org_id, a]));
+  const owner = new Map((owners ?? []).map((o) => [o.org_id, o.email]));
+  const sub = new Map((subs ?? []).map((s) => [s.org_id, s]));
+  const api = new Map((apis ?? []).map((a) => [a.org_id, a]));
+  const now = Date.now();
+  const nowIso = new Date().toISOString();
+  const q = opts.q?.trim().toLowerCase();
+
+  return (orgs ?? [])
+    .map((o) => {
+      const a = act.get(o.id) ?? {};
+      const last = [a.last_active_at, a.last_sale_at].filter(Boolean).sort().pop() ?? null;
+      const s = sub.get(o.id);
+      const ap = api.get(o.id);
+      const payingApp = !!s && s.plan_key !== "free" && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || s.current_period_end > nowIso);
+      const payingApi = !!ap && ap.plan_key !== "free" && ap.status === "active" && (ap.current_period_end ?? "") > nowIso;
+      return {
+        orgId: o.id,
+        name: o.name,
+        ownerEmail: owner.get(o.id) ?? null,
+        country: o.country,
+        createdAt: o.created_at,
+        members: Number(a.members ?? 0),
+        suspendedMembers: Number(a.suspended_members ?? 0),
+        sales: Number(a.sales ?? 0),
+        products: Number(a.products ?? 0),
+        lastActivityAt: last,
+        daysInactive: Math.floor((now - new Date(last ?? o.created_at).getTime()) / 86_400_000),
+        appPlan: s?.plan_key ?? "free",
+        appStatus: s?.status ?? null,
+        apiPlan: ap?.plan_key ?? "free",
+        paying: payingApp || payingApi,
+      };
+    })
+    .filter((r) => !q || r.name.toLowerCase().includes(q) || (r.ownerEmail ?? "").toLowerCase().includes(q))
+    .filter((r) => !opts.inactiveDays || (r.daysInactive ?? 0) >= opts.inactiveDays)
+    .filter((r) => !opts.suspendedOnly || (r.members > 0 && r.suspendedMembers === r.members))
+    .sort((a, b) => (b.daysInactive ?? 0) - (a.daysInactive ?? 0));
+}
+
+export interface AdminActionRow {
+  id: string;
+  adminEmail: string;
+  action: string;
+  targetType: string | null;
+  targetLabel: string | null;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export async function getAdminActions(limit = 200): Promise<AdminActionRow[]> {
+  const { data } = await createAdminClient()
+    .from("admin_actions")
+    .select("id, admin_email, action, target_type, target_label, details, created_at")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  return (data ?? []).map((a) => ({
+    id: a.id,
+    adminEmail: a.admin_email,
+    action: a.action,
+    targetType: a.target_type,
+    targetLabel: a.target_label,
+    details: a.details ?? {},
+    createdAt: a.created_at,
+  }));
 }

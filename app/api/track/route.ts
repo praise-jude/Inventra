@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { geoFromHeaders, isBot, parseUserAgent } from "@/lib/analytics/geo";
+import { isFeatureEnabled } from "@/lib/feature-flags-server";
 
 // First-party page-view beacon for the platform admin's Traffic tab (sent
 // by components/analytics/SiteTracker.tsx). Unauthenticated by design;
@@ -12,7 +13,7 @@ const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 export async function POST(req: NextRequest) {
   const ua = req.headers.get("user-agent");
-  if (isBot(ua)) return new NextResponse(null, { status: 204 });
+  if (isBot(ua) || !(await isFeatureEnabled("site_tracking"))) return new NextResponse(null, { status: 204 });
 
   let body: Record<string, unknown>;
   try {

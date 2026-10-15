@@ -8,6 +8,7 @@ import { serviceByKey, type ServiceKey } from "@/lib/api-platform/catalog";
 import { ApiError, badRequest, isResponse, type ApiContext, type HttpMethod, type RouteDef } from "@/lib/api-platform/types";
 import { SERVICE_MODULES } from "@/lib/api-platform/registry";
 import { round2 } from "@/lib/api-platform/validate";
+import { getDisabledFlags } from "@/lib/feature-flags-server";
 
 const MAX_BODY_BYTES = 12 * 1024 * 1024;
 
@@ -112,6 +113,16 @@ export async function handleGateway(req: NextRequest, segments: string[]): Promi
       ? new ApiError(405, "method_not_allowed", `${method} is not supported on this endpoint.`)
       : new ApiError(404, "unknown_endpoint", `No ${service.name} endpoint matches ${method} ${subPath}.`);
     return envelope(err.status, errorBody(err, requestId), baseHeaders);
+  }
+
+  // --- Admin feature switches (/admin/features) ---
+  const disabled = await getDisabledFlags();
+  if (disabled.has("api_platform") || disabled.has(`api_${service.key}`)) {
+    return envelope(
+      503,
+      errorBody(new ApiError(503, "service_unavailable", `The ${service.name} API is temporarily unavailable. Please try again later.`), requestId),
+      { ...baseHeaders, "Retry-After": "300" },
+    );
   }
 
   // --- Authenticate ---
