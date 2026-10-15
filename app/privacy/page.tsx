@@ -50,6 +50,24 @@ export default function PrivacyPage() {
               of legal-terms acceptance, and an audit trail of account actions (e.g. who edited a
               product or recorded a sale), used for security and account recovery.
             </li>
+            <li>
+              <strong>Website and app analytics:</strong> the pages you visit on our website, the
+              site that referred you, your device type and browser, and your approximate location
+              (country, region and city) derived by our hosting provider from your connection. We
+              do not store your IP address for analytics. A random visitor ID is kept in your
+              browser&apos;s local storage (not a cookie) to count unique visits, and is not shared
+              with anyone. When you are signed in, visits are linked to your account. The mobile
+              app records a random install ID, app version, device model and approximate location
+              when it opens. Browsers sending a &quot;Do Not Track&quot; signal are not tracked.
+            </li>
+            <li>
+              <strong>API Platform:</strong> if you use our developer APIs, we log each request
+              (time, endpoint, status and key used) for billing, rate limiting and support. For
+              identity-verification requests we keep only a masked ID number and the match result,
+              never the returned personal details. Data you send through the APIs (for example
+              SMS recipients, documents or loyalty members) is processed on your behalf and kept
+              until you delete it.
+            </li>
           </ul>
         </section>
 
@@ -61,6 +79,7 @@ export default function PrivacyPage() {
             <li>To process subscription payments and send billing-related emails.</li>
             <li>To send notifications you&apos;ve enabled (stock alerts, approvals, account activity).</li>
             <li>To investigate and prevent fraud, abuse, or unauthorized access.</li>
+            <li>To understand how many people visit our website and use our app, and from where, so we can improve them.</li>
           </ul>
         </section>
 
@@ -75,7 +94,12 @@ export default function PrivacyPage() {
             <li><strong>Paystack</strong> — payment processing for subscriptions.</li>
             <li><strong>Resend</strong> — transactional email delivery (receipts, alerts, account notices).</li>
             <li><strong>Expo / Google Firebase Cloud Messaging</strong> — push notification delivery on the mobile app.</li>
-            <li><strong>Vercel</strong> — web application hosting.</li>
+            <li><strong>Vercel</strong> — web application hosting, and the approximate location used in our analytics.</li>
+            <li>
+              <strong>API Platform providers</strong>, only when you call the matching API: Termii
+              (SMS), Dojah (identity verification), Shipbubble (shipping), Anthropic (AI support
+              chatbot) and Paystack (payments).
+            </li>
           </ul>
           <p className="mt-1.5">
             Each of these processes data only on our behalf and under their own security and

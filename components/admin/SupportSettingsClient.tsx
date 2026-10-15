@@ -65,7 +65,7 @@ export function SupportSettingsClient({ settings }: { settings: SupportSettings 
   }
 
   return (
-    <div className="max-w-[640px] animate-fade-up p-6">
+    <div className="max-w-[640px] animate-fade-up">
       <Link href="/admin" className="text-[12.5px] font-semibold text-accent-text">
         ← Platform dashboard
       </Link>

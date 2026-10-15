@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/actions/audit";
 import { generateApiKey, type ApiKeyRow } from "@/lib/api-keys-service";
 import { ALL_API_SCOPES, type ApiScope } from "@/lib/api-auth";
+import { isLegacyScope } from "@/lib/api-scopes";
 import { canUseApi, UpgradeRequiredError } from "@/lib/entitlements";
 
 // API keys are Admin-tier only to manage — api_keys_write_admin RLS
@@ -38,7 +39,7 @@ export async function listApiKeys(): Promise<ApiKeyRow[]> {
   const { supabase, orgId } = await requireAdminOrgId();
   const { data, error } = await supabase
     .from("api_keys")
-    .select("id, name, key_prefix, scopes, created_at, last_used_at, revoked_at")
+    .select("id, name, key_prefix, scopes, environment, created_at, last_used_at, revoked_at")
     .eq("org_id", orgId)
     .order("created_at", { ascending: false });
   if (error) throw new Error("Could not load API keys.");
@@ -47,21 +48,31 @@ export async function listApiKeys(): Promise<ApiKeyRow[]> {
     name: k.name,
     keyPrefix: k.key_prefix,
     scopes: k.scopes as ApiScope[],
+    environment: k.environment === "test" ? "test" : "live",
     createdAt: k.created_at,
     lastUsedAt: k.last_used_at,
     revokedAt: k.revoked_at,
   }));
 }
 
-export async function createApiKey(name: string, scopes: ApiScope[]): Promise<{ id: string; rawKey: string }> {
+export async function createApiKey(
+  name: string,
+  scopes: ApiScope[],
+  environment: "live" | "test" = "live",
+): Promise<{ id: string; rawKey: string }> {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
-  if (!(await canUseApi())) throw new UpgradeRequiredError("API access requires a Premium subscription.");
   const trimmedName = name.trim();
   if (!trimmedName) throw new Error("Give this key a name so you can identify it later.");
   const validScopes = scopes.filter((s) => ALL_API_SCOPES.includes(s));
   if (validScopes.length === 0) throw new Error("Select at least one scope.");
+  // Core-data scopes stay a Premium feature and live-only (those endpoints
+  // have no sandbox). API Platform scopes are open to every org — usage is
+  // governed by the API plan and wallet instead.
+  const legacy = validScopes.filter(isLegacyScope);
+  if (legacy.length && environment === "test") throw new Error("Sandbox keys can only use API Platform scopes, not core data scopes.");
+  if (legacy.length && !(await canUseApi())) throw new UpgradeRequiredError("Core data API scopes require a Premium subscription.");
 
-  const generated = generateApiKey();
+  const generated = generateApiKey(environment);
   const { data, error } = await supabase
     .from("api_keys")
     .insert({
@@ -70,6 +81,7 @@ export async function createApiKey(name: string, scopes: ApiScope[]): Promise<{ 
       key_prefix: generated.prefix,
       key_hash: generated.hash,
       scopes: validScopes,
+      environment,
       created_by: userId,
     })
     .select("id")
@@ -78,7 +90,7 @@ export async function createApiKey(name: string, scopes: ApiScope[]): Promise<{ 
     console.error("[Inventra] createApiKey failed:", error);
     throw new Error("Could not create the API key.");
   }
-  revalidatePath("/settings/api-keys");
+  revalidatePath("/developers/keys");
 
   await logAudit({
     orgId,
@@ -90,7 +102,7 @@ export async function createApiKey(name: string, scopes: ApiScope[]): Promise<{ 
     entityType: "api_key",
     entityId: data.id,
     entityLabel: trimmedName,
-    newValue: { scopes: validScopes },
+    newValue: { scopes: validScopes, environment },
   });
 
   return { id: data.id, rawKey: generated.raw };
@@ -105,7 +117,7 @@ export async function revokeApiKey(id: string): Promise<void> {
     .eq("id", id)
     .eq("org_id", orgId);
   if (error) throw new Error("Could not revoke this API key.");
-  revalidatePath("/settings/api-keys");
+  revalidatePath("/developers/keys");
 
   await logAudit({
     orgId,

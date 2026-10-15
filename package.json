@@ -8,12 +8,15 @@
     "start": "next start",
     "lint": "eslint .",
     "seed": "tsx scripts/seed.ts",
-    "gcs:health": "tsx scripts/gcs-health-check.ts"
+    "gcs:health": "tsx scripts/gcs-health-check.ts",
+    "test:api-platform": "tsx --conditions react-server scripts/api-platform-selftest.mts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.134.0",
     "@google-cloud/storage": "^7.21.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.110.1",
+    "bwip-js": "^4.11.4",
     "exceljs": "^4.4.0",
     "framer-motion": "^12.42.2",
     "html5-qrcode": "^2.3.8",

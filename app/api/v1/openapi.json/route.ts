@@ -1,25 +1,30 @@
 import { NextResponse } from "next/server";
 import { siteUrl } from "@/lib/site-url";
+import { platformOpenApi } from "@/lib/api-platform/openapi";
 
 // Hand-written OpenAPI 3.0 spec — kept in sync manually with app/api/v1/**
 // by hand (no schema-generation tooling in this codebase); update this
 // alongside any route change under app/api/v1/.
 export async function GET() {
   const base = await siteUrl();
+  const platform = platformOpenApi();
   const spec = {
     openapi: "3.0.3",
     info: {
       title: "Inventra Public API",
       version: "1.0.0",
       description:
-        "Read and write your organization's inventory, sales, and customer data. Authenticate with an API key created in Settings > API Keys, sent as `Authorization: Bearer <key>`. Rate limit: 60 requests/minute per key.",
+        "Inventra's API platform: payments, shipping, SMS/email/OTP, identity verification, fraud detection, tax, barcodes & QR, stock, forecasting, recommendations, CRM, loyalty, accounting, analytics, marketplace feeds, an AI support chatbot, documents and cloud storage — plus direct access to your products, sales and customers.\n\n" +
+        "Authenticate with an API key from Developers > API keys, sent as `Authorization: Bearer <key>`. `inv_test_` keys run in the free sandbox (nothing is charged, sent or changed); `inv_live_` keys are live. Each key only unlocks the APIs (scopes) you enable for it.\n\n" +
+        "Platform APIs return `{ data, meta }`, and errors as `{ error: { code, message } }`. Limits and remaining quota come back in `X-RateLimit-Limit`, `X-Quota-Limit` and `X-Quota-Used` headers; `GET /account` shows your plan, usage and wallet balance.",
     },
     servers: [{ url: `${base}/api/v1` }],
     components: {
       securitySchemes: {
-        ApiKeyAuth: { type: "http", scheme: "bearer", bearerFormat: "inv_live_..." },
+        ApiKeyAuth: { type: "http", scheme: "bearer", bearerFormat: "inv_live_... or inv_test_..." },
       },
       schemas: {
+        ...platform.schemas,
         Product: {
           type: "object",
           properties: {
@@ -102,7 +107,17 @@ export async function GET() {
       },
     },
     security: [{ ApiKeyAuth: [] }],
+    tags: [{ name: "Inventory data (core)", description: "Your products, sales and customers. Rate limit: 60 requests/minute per key; requires an Inventra Premium subscription." }, ...platform.tags],
     paths: {
+      ...platform.paths,
+      "/account": {
+        get: {
+          tags: ["Inventory data (core)"],
+          summary: "Your plan, this month's usage and wallet balance",
+          description: "Works with any valid key and doesn't count towards your quota.",
+          responses: { "200": { description: "Account summary" } },
+        },
+      },
       "/products": {
         get: {
           summary: "List products",

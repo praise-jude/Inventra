@@ -11,6 +11,9 @@ const AUTH_ROUTES = [
   "/terms",
   "/privacy",
   "/api-docs",
+  // Public API Platform catalogue + pricing (the in-app /developers area
+  // is the authenticated side).
+  "/api-platform",
   // Must stay reachable regardless of auth/onboarding/subscription state —
   // Google Play requires the account-deletion link to work for logged-out
   // visitors and blocked/unpaid accounts alike, not just fully onboarded ones.

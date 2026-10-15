@@ -47,6 +47,7 @@ const COLUMNS = [
   {
     title: "Resources",
     links: [
+      { label: "API Platform", href: "/api-platform" },
       { label: "Documentation", href: "/api-docs" },
       { label: "Support", href: "/support" },
       { label: "Sign in", href: "/login" },

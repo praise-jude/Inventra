@@ -1,6 +1,6 @@
 import "server-only";
 import crypto from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ApiScope } from "@/lib/api-scopes";
 
@@ -35,10 +35,15 @@ export async function authenticateApiRequest(req: NextRequest, requiredScope: Ap
 
   const admin = createAdminClient();
   const keyHash = hashApiKey(key);
-  const { data: apiKey } = await admin.from("api_keys").select("id, org_id, scopes, revoked_at").eq("key_hash", keyHash).maybeSingle();
+  const { data: apiKey } = await admin.from("api_keys").select("id, org_id, scopes, revoked_at, environment").eq("key_hash", keyHash).maybeSingle();
 
   if (!apiKey || apiKey.revoked_at) {
     return NextResponse.json({ error: "Invalid or revoked API key." }, { status: 401 });
+  }
+  // These routes read and write real business data with no sandbox mode,
+  // so a test key must never get through here.
+  if (apiKey.environment === "test") {
+    return NextResponse.json({ error: "Sandbox (inv_test_) keys can't access core data endpoints. Use a live key." }, { status: 403 });
   }
 
   const scopes = (apiKey.scopes ?? []) as ApiScope[];
@@ -67,7 +72,11 @@ export async function authenticateApiRequest(req: NextRequest, requiredScope: Ap
     return NextResponse.json({ error: `Rate limit exceeded (${RATE_LIMIT_MAX_REQUESTS}/min). Try again shortly.` }, { status: 429 });
   }
 
-  void admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", apiKey.id);
+  // PostgREST builders are lazy — a bare `void builder` never sent this
+  // update, so last_used_at stayed null. after() runs it post-response.
+  after(async () => {
+    await admin.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", apiKey.id);
+  });
 
   return { orgId: apiKey.org_id, apiKeyId: apiKey.id, scopes };
 }

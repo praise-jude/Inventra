@@ -3,6 +3,7 @@ import { Hanken_Grotesk, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import { getSupportSettings } from "@/lib/queries/support-settings";
 import { SupportWidget } from "@/components/support/SupportWidget";
+import { SiteTracker } from "@/components/analytics/SiteTracker";
 import "./globals.css";
 
 // Runs before hydration (Next's beforeInteractive strategy inlines this
@@ -76,6 +77,7 @@ export default async function RootLayout({
         </Script>
         {children}
         <SupportWidget settings={supportSettings} />
+        <SiteTracker />
       </body>
     </html>
   );
