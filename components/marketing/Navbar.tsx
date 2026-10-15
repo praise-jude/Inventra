@@ -6,11 +6,14 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 
+// Section links are "/#…" (not bare "#…") so they also work from the
+// other marketing pages that share this navbar (/download, /api-platform).
 const LINKS = [
-  { href: "#features", label: "Features" },
-  { href: "#dashboard", label: "Product" },
-  { href: "#pricing", label: "Pricing" },
-  { href: "#faq", label: "FAQ" },
+  { href: "/#features", label: "Features" },
+  { href: "/#dashboard", label: "Product" },
+  { href: "/#pricing", label: "Pricing" },
+  { href: "/api-platform", label: "APIs" },
+  { href: "/#faq", label: "FAQ" },
   { href: "/download", label: "Downloads" },
 ];
 
