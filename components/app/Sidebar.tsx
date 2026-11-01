@@ -34,6 +34,7 @@ const NAV = [
   { href: "/approvals", label: "Approvals", icon: "✅", adminOnly: true },
   { href: "/notifications", label: "Notifications", icon: "🔔" },
   { href: "/billing", label: "Billing", icon: "💳", adminOnly: true },
+  { href: "/online-shop", label: "Online Shop", icon: "🛍️", adminOnly: true },
   { href: "/developers", label: "Developers", icon: "🧩", adminOnly: true },
   { href: "/settings", label: "Settings", icon: "⚙️", adminOnly: true },
 ];

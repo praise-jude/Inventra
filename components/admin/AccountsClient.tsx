@@ -46,7 +46,7 @@ export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
     try {
       const res = await deleteOrganizations(confirming.ids, typed);
       const skippedNote = res.skipped.length ? ` ${res.skipped.length} skipped: ${res.skipped.map((s) => `${s.name} (${s.reason})`).join("; ")}` : "";
-      flash(`${res.deleted} business${res.deleted === 1 ? "" : "es"} deleted.${skippedNote}`);
+      flash(`${res.deleted} business${res.deleted === 1 ? "" : "es"} moved to the recycle bin.${skippedNote}`);
       setConfirming(null);
       setTyped("");
       setSelected(new Set());
@@ -167,10 +167,10 @@ export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,20,32,.5)] p-4" role="dialog" aria-modal="true" aria-labelledby="del-title">
           <div className="w-full max-w-[460px] rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-lg)]">
             <h2 id="del-title" className="text-[17px] font-bold text-red">
-              Permanently delete {confirming.label}?
+              Move {confirming.label} to the recycle bin?
             </h2>
             <p className="mt-2 text-[13px] text-text-2">
-              This deletes the business{confirming.ids.length > 1 ? "es" : ""}, every member&apos;s login, and all products, sales, invoices and other records. It can&apos;t be undone. Businesses that are still paying are skipped automatically.
+              Every member is locked out straight away. You can restore everything from the Recycle bin for 30 days; after that all data and logins are permanently deleted. Businesses that are still paying are skipped.
             </p>
             <label htmlFor="confirm-delete" className="mt-4 block text-[12.5px] font-semibold">
               Type <code className="rounded bg-hover px-1">{confirming.expected}</code> to confirm
@@ -197,7 +197,7 @@ export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
                 onClick={runDelete}
                 className="h-9 rounded-[8px] bg-red px-3.5 text-[13px] font-semibold text-white disabled:opacity-50"
               >
-                {busy ? "Deleting…" : "Delete permanently"}
+                {busy ? "Moving…" : "Move to recycle bin"}
               </button>
             </div>
           </div>

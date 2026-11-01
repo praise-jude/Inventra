@@ -61,7 +61,7 @@ export default async function AdminAccountsPage({ searchParams }: { searchParams
           ))}
         </div>
         <div className="px-5 py-2.5 text-[12px] text-muted">
-          &quot;Last activity&quot; is the most recent sign-in activity of any member or the latest sale. Suspending logs every member out and blocks sign-in on the website and the app. Deleting removes everything and can&apos;t be undone.
+          &quot;Last activity&quot; is the latest sign-in, app use or sale by any member. Suspending logs every member out and blocks sign-in on the website and the app. Deleted businesses stay in the Recycle bin for 30 days.
         </div>
         <AccountsClient rows={rows} />
       </Panel>

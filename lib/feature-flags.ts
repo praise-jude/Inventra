@@ -22,6 +22,8 @@ const PLATFORM: FeatureFlagDef[] = [
   { key: "api_billing", label: "API plan purchases & wallet top-ups", description: "Let customers buy API plans and top up their wallet.", group: "Platform" },
   { key: "site_tracking", label: "Website visitor tracking", description: "Record page views for the Website visitors report.", group: "Platform" },
   { key: "install_tracking", label: "App install tracking", description: "Record mobile app installs and opens for the App downloads report.", group: "Platform" },
+  { key: "online_shops", label: "Online shops", description: "Public shop pages and online ordering for every business.", group: "Platform" },
+  { key: "winback_emails", label: "Win-back reminder emails", description: "Automatically email owners who stop using Inventra (at most once a month). Off until you turn it on.", group: "Platform" },
 ];
 
 const MODULES: FeatureFlagDef[] = [
@@ -37,6 +39,7 @@ const MODULES: FeatureFlagDef[] = [
   { key: "module_branches", label: "Branches & branch staff", description: "Branch management and branch staff.", group: "App modules", paths: ["/settings/branches", "/branch-staff"] },
   { key: "module_approvals", label: "Approvals", description: "Approval workflows for sales and staff.", group: "App modules", paths: ["/approvals", "/settings/approvals"] },
   { key: "module_audit_log", label: "Audit log", description: "Activity history for each business.", group: "App modules", paths: ["/audit-log"] },
+  { key: "module_online_shop", label: "Online shop settings", description: "The Online shop page inside the app.", group: "App modules", paths: ["/online-shop"] },
   { key: "module_developers", label: "Developers area", description: "API keys, plans and logs inside the app.", group: "App modules", paths: ["/developers", "/settings/api-keys"] },
 ];
 

@@ -416,7 +416,7 @@ export interface AdminAccountRow {
 export async function getAdminAccounts(opts: { q?: string; inactiveDays?: number; suspendedOnly?: boolean }): Promise<AdminAccountRow[]> {
   const admin = createAdminClient();
   const [{ data: orgs }, { data: activity }, { data: owners }, { data: subs }, { data: apis }] = await Promise.all([
-    admin.from("organizations").select("id, name, country, created_at").order("created_at", { ascending: false }).limit(5000),
+    admin.from("organizations").select("id, name, country, created_at").is("deleted_at", null).order("created_at", { ascending: false }).limit(5000),
     admin.rpc("admin_org_activity"),
     admin.from("profiles").select("org_id, email").eq("role", "owner"),
     admin.from("subscriptions").select("org_id, plan_key, status, current_period_end"),
@@ -433,7 +433,7 @@ export async function getAdminAccounts(opts: { q?: string; inactiveDays?: number
   return (orgs ?? [])
     .map((o) => {
       const a = act.get(o.id) ?? {};
-      const last = [a.last_active_at, a.last_sale_at].filter(Boolean).sort().pop() ?? null;
+      const last = [a.last_active_at, a.last_sign_in_at, a.last_sale_at].filter(Boolean).sort().pop() ?? null;
       const s = sub.get(o.id);
       const ap = api.get(o.id);
       const payingApp = !!s && s.plan_key !== "free" && ["active", "trialing", "past_due"].includes(s.status) && (!s.current_period_end || s.current_period_end > nowIso);
@@ -536,4 +536,29 @@ export async function getBusinessActivity(opts: { orgId?: string; module?: strin
       createdAt: r.created_at,
     })) as BusinessActivityRow[],
   };
+}
+
+export interface RecycledOrgRow {
+  orgId: string;
+  name: string;
+  deletedAt: string;
+  deletedBy: string | null;
+  purgeAt: string | null;
+  members: number;
+}
+
+export async function getRecycledOrganizations(): Promise<RecycledOrgRow[]> {
+  const { data } = await createAdminClient()
+    .from("organizations")
+    .select("id, name, deleted_at, deleted_by, purge_at, deleted_member_ids")
+    .not("deleted_at", "is", null)
+    .order("purge_at");
+  return (data ?? []).map((o) => ({
+    orgId: o.id,
+    name: o.name,
+    deletedAt: o.deleted_at,
+    deletedBy: o.deleted_by,
+    purgeAt: o.purge_at,
+    members: o.deleted_member_ids?.length ?? 0,
+  }));
 }

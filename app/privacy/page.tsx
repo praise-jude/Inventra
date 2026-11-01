@@ -80,6 +80,8 @@ export default function PrivacyPage() {
             <li>To send notifications you&apos;ve enabled (stock alerts, approvals, account activity).</li>
             <li>To investigate and prevent fraud, abuse, or unauthorized access.</li>
             <li>To understand how many people visit our website and use our app, and from where, so we can improve them.</li>
+            <li>To send business owners product announcements and reminders. Every such email has an unsubscribe link; account and billing emails are not affected.</li>
+            <li>To run online shops: customers&apos; names, phone numbers, emails and delivery addresses are shared with the business they order from so it can fulfil the order.</li>
           </ul>
         </section>
 

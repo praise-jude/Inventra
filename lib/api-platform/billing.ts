@@ -13,6 +13,7 @@ type AdminClient = ReturnType<typeof createAdminClient>;
 export const API_PLAN_PURPOSE = "api_plan";
 export const API_TOPUP_PURPOSE = "api_topup";
 export const API_RENEWAL_PURPOSE = "api_renewal";
+export const SHOP_ORDER_PURPOSE = "shop_order";
 const API_PURPOSES = new Set([API_PLAN_PURPOSE, API_TOPUP_PURPOSE, API_RENEWAL_PURPOSE]);
 
 const GRACE_FAILED_RENEWALS = 3;
@@ -140,10 +141,27 @@ export async function verifyAndApply(reference: string, orgId: string) {
   return { status: "pending" as const, kind: payment.kind };
 }
 
+// Applies a confirmed online payment to a shop order. Idempotent (the RPC
+// locks the row), and refuses an amount that doesn't match the order.
+export async function applyShopPayment(admin: AdminClient, reference: string, amountKobo: number) {
+  const { data: order } = await admin.from("shop_orders").select("id, total").eq("reference", reference).maybeSingle();
+  if (!order) return;
+  if (Math.round(Number(order.total) * 100) !== amountKobo) {
+    console.error("[Inventra] shop order amount mismatch", reference);
+    return;
+  }
+  const { error } = await admin.rpc("apply_shop_order", { p_order_id: order.id, p_payment_method: "card" });
+  if (error) throw error;
+}
+
 // Hook for app/api/webhooks/paystack — returns true when the event belonged
 // to the API Platform (and was handled), false to fall through.
 export async function handleApiPlatformWebhook(admin: AdminClient, event: string, data: Record<string, any>): Promise<boolean> {
   const purpose = data.metadata?.purpose;
+  if (purpose === SHOP_ORDER_PURPOSE) {
+    if (event === "charge.success") await applyShopPayment(admin, data.reference, data.amount);
+    return true;
+  }
   if (purpose === MERCHANT_PAYMENT_PURPOSE) {
     const status = event === "charge.success" ? "success" : "failed";
     const { data: txn } = await admin.from("api_payment_transactions").select("id, amount, status").eq("reference", data.reference).maybeSingle();

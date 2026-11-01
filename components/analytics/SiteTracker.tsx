@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 
-// Sends one page-view beacon per route change to /api/track (first-party
+// Sends one page-view beacon per route change to /api/pv (first-party
 // analytics for the platform admin center). The visitor ID is a random
 // value in localStorage — no cookies, no IP stored, nothing shared with
 // third parties. Disclosed in /privacy.
@@ -41,8 +41,8 @@ export function SiteTracker() {
       utmMedium: params.get("utm_medium"),
       utmCampaign: params.get("utm_campaign"),
     });
-    const sent = navigator.sendBeacon?.("/api/track", new Blob([payload], { type: "application/json" }));
-    if (!sent) void fetch("/api/track", { method: "POST", body: payload, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
+    const sent = navigator.sendBeacon?.("/api/pv", new Blob([payload], { type: "application/json" }));
+    if (!sent) void fetch("/api/pv", { method: "POST", body: payload, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
   }, [pathname]);
 
   return null;

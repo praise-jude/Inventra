@@ -11,7 +11,10 @@ const LABELS: Record<string, string> = {
   "user.deleted": "Deleted user",
   "business.suspended": "Suspended business",
   "business.unsuspended": "Restored business",
-  "business.deleted": "Deleted business",
+  "business.deleted": "Moved business to recycle bin",
+  "business.restored": "Restored business",
+  "business.purged": "Permanently deleted business",
+  "broadcast.sent": "Sent broadcast email",
 };
 
 export default async function AdminActivityPage() {
@@ -39,7 +42,7 @@ export default async function AdminActivityPage() {
                   <tr key={r.id} className="border-t border-border-2 align-top">
                     <td className="whitespace-nowrap px-5 py-2.5 text-text-2">{new Date(r.createdAt).toLocaleString()}</td>
                     <td className="px-3 py-2.5">{r.adminEmail}</td>
-                    <td className={`px-3 py-2.5 font-semibold ${r.action.endsWith("deleted") || r.action.endsWith("disabled") || r.action.endsWith(".suspended") ? "text-red" : "text-green"}`}>
+                    <td className={`px-3 py-2.5 font-semibold ${r.action.endsWith("deleted") || r.action.endsWith("purged") || r.action.endsWith("disabled") || r.action.endsWith(".suspended") ? "text-red" : "text-green"}`}>
                       {LABELS[r.action] ?? r.action}
                     </td>
                     <td className="px-3 py-2.5">{r.targetLabel ?? "—"}</td>

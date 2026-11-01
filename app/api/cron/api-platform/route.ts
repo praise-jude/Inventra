@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renewDueAccounts } from "@/lib/api-platform/billing";
+import { sendWinbackEmails } from "@/lib/marketing-email";
 
 export const maxDuration = 300;
 
@@ -26,8 +27,34 @@ export async function GET(req: NextRequest) {
     admin.from("shipments").delete({ count: "exact" }).eq("status", "quoted").lt("created_at", new Date(Date.now() - 3 * 86_400_000).toISOString()),
   ]);
 
+  // Recycle bin: businesses past their 30 days are deleted for good.
+  const { data: expired } = await admin
+    .from("organizations")
+    .select("id, name, deleted_member_ids")
+    .not("deleted_at", "is", null)
+    .lt("purge_at", new Date().toISOString())
+    .limit(50);
+  let purged = 0;
+  for (const org of expired ?? []) {
+    const { error } = await admin.from("organizations").delete().eq("id", org.id);
+    if (error) {
+      console.error("[Inventra] recycle bin purge failed:", org.id, error);
+      continue;
+    }
+    for (const id of org.deleted_member_ids ?? []) await admin.auth.admin.deleteUser(id).catch(() => null);
+    await admin.from("admin_actions").insert({ admin_email: "system", action: "business.purged", target_type: "business", target_id: org.id, target_label: org.name });
+    purged++;
+  }
+
+  const winback = await sendWinbackEmails(admin).catch((err) => {
+    console.error("[Inventra] win-back emails failed:", err);
+    return 0;
+  });
+
   return NextResponse.json({
     ok: true,
+    purged,
+    winback,
     ranAt: new Date().toISOString(),
     renewals,
     pruned: { requestLogs: requests.count ?? 0, otps: otps.count ?? 0, expiredQuotes: quotes.count ?? 0 },

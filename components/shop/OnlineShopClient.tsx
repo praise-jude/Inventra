@@ -1,0 +1,212 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/components/app/ToastProvider";
+import { connectShopBank, listShopBanks, saveStorefront, updateShopOrder } from "@/lib/actions/shop";
+import { formatMoney } from "@/lib/currency";
+
+export interface ShopSettings {
+  slug: string;
+  displayName: string;
+  description: string;
+  whatsappPhone: string;
+  deliveryNote: string;
+  enabled: boolean;
+  bankName: string | null;
+  accountNumberMasked: string | null;
+  accountName: string | null;
+}
+
+export interface ShopOrderRow {
+  id: string;
+  reference: string;
+  customerName: string;
+  customerPhone: string;
+  address: string | null;
+  items: { name: string; quantity: number }[];
+  total: number;
+  method: string;
+  status: string;
+  createdAt: string;
+}
+
+const STATUS_STYLE: Record<string, string> = {
+  pending: "bg-amber-weak text-amber",
+  paid: "bg-green-weak text-green",
+  fulfilled: "bg-accent-weak text-accent-text",
+  cancelled: "bg-red-weak text-red",
+};
+
+export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initial: ShopSettings; orders: ShopOrderRow[]; siteUrl: string; currency: string }) {
+  const router = useRouter();
+  const flash = useToast();
+  const [s, setS] = useState(initial);
+  const [saved, setSaved] = useState(!!initial.bankName || !!initial.slug);
+  const [busy, setBusy] = useState(false);
+  const [banks, setBanks] = useState<{ name: string; code: string }[]>([]);
+  const [bankCode, setBankCode] = useState("");
+  const [accountNumber, setAccountNumber] = useState("");
+
+  const link = `${siteUrl}/shop/${s.slug}`;
+  const field = "h-9 w-full rounded-[8px] border border-border bg-surface px-2.5 text-[13px] outline-none focus:border-accent";
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    try {
+      await fn();
+      flash(ok);
+      router.refresh();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-sm)]">
+        <h2 className="mb-3 text-[14px] font-bold">Shop details</h2>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-[12px] font-semibold text-muted">
+            Shop name
+            <input value={s.displayName} onChange={(e) => setS({ ...s, displayName: e.target.value })} className={`${field} mt-1`} />
+          </label>
+          <label className="text-[12px] font-semibold text-muted">
+            Shop link
+            <input value={s.slug} onChange={(e) => setS({ ...s, slug: e.target.value.toLowerCase() })} placeholder="adas-fabrics" className={`${field} mt-1`} />
+          </label>
+          <label className="text-[12px] font-semibold text-muted">
+            WhatsApp number for orders
+            <input value={s.whatsappPhone} onChange={(e) => setS({ ...s, whatsappPhone: e.target.value })} placeholder="08031234567" className={`${field} mt-1`} />
+          </label>
+          <label className="text-[12px] font-semibold text-muted">
+            Delivery note
+            <input value={s.deliveryNote} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder="Delivery within Lagos in 24 hours" className={`${field} mt-1`} />
+          </label>
+          <label className="text-[12px] font-semibold text-muted sm:col-span-2">
+            About your shop
+            <input value={s.description} onChange={(e) => setS({ ...s, description: e.target.value })} className={`${field} mt-1`} />
+          </label>
+        </div>
+        <label className="mt-3 flex items-center gap-2 text-[13px] font-semibold">
+          <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} className="accent-[var(--accent)]" />
+          Shop is open to customers
+        </label>
+        <button
+          disabled={busy}
+          onClick={async () => {
+            await run(() => saveStorefront(s), "Shop saved.");
+            setSaved(true);
+          }}
+          className="mt-3 h-9 rounded-[8px] bg-accent px-4 text-[13px] font-semibold text-white disabled:opacity-60"
+        >
+          Save
+        </button>
+        {s.enabled && s.slug && saved && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl bg-accent-weak px-3 py-2 text-[13px]">
+            <a href={link} target="_blank" rel="noreferrer" className="break-all font-semibold text-accent-text">
+              {link}
+            </a>
+            <button
+              onClick={() => {
+                navigator.clipboard.writeText(link);
+                flash("Link copied.");
+              }}
+              className="text-[12.5px] font-semibold"
+            >
+              Copy
+            </button>
+            <a href={`https://wa.me/?text=${encodeURIComponent(`Shop with us online: ${link}`)}`} target="_blank" rel="noreferrer" className="text-[12.5px] font-semibold">
+              Share on WhatsApp
+            </a>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-sm)]">
+        <h2 className="text-[14px] font-bold">Get paid online</h2>
+        <p className="mb-3 mt-1 text-[12.5px] text-text-2">Card and bank transfer payments go straight to your bank account. A 0.5% fee (max ₦1,000) plus Paystack&apos;s fee is taken per order.</p>
+        {initial.bankName ? (
+          <div className="text-[13px]">
+            Connected: <strong>{initial.accountName}</strong> · {initial.bankName} {initial.accountNumberMasked}
+          </div>
+        ) : banks.length === 0 ? (
+          <button
+            disabled={busy || !saved}
+            onClick={() => run(async () => setBanks(await listShopBanks()), "Choose your bank.")}
+            className="h-9 rounded-[8px] border border-border px-3 text-[13px] font-semibold disabled:opacity-50"
+          >
+            Connect bank account
+          </button>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            <select aria-label="Bank" value={bankCode} onChange={(e) => setBankCode(e.target.value)} className={`${field} max-w-[240px]`}>
+              <option value="">Choose bank</option>
+              {banks.map((b) => (
+                <option key={`${b.code}-${b.name}`} value={b.code}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+            <input aria-label="Account number" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))} maxLength={10} placeholder="10-digit account number" className={`${field} max-w-[200px]`} />
+            <button
+              disabled={busy || !bankCode || accountNumber.length !== 10}
+              onClick={() => run(() => connectShopBank({ bankCode, accountNumber }), "Bank account connected.")}
+              className="h-9 rounded-[8px] bg-accent px-3 text-[13px] font-semibold text-white disabled:opacity-50"
+            >
+              Connect
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-border bg-surface shadow-[var(--shadow-sm)]">
+        <h2 className="border-b border-border-2 px-5 py-3.5 text-[14px] font-bold">Orders</h2>
+        {orders.length === 0 ? (
+          <p className="px-5 py-8 text-center text-[13px] text-muted">No orders yet. Share your shop link to get started.</p>
+        ) : (
+          <ul className="divide-y divide-border-2">
+            {orders.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-[13px]">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 font-semibold">
+                    {o.customerName}
+                    <span className={`rounded-[6px] px-1.5 py-px text-[10.5px] font-bold uppercase ${STATUS_STYLE[o.status]}`}>{o.status}</span>
+                  </div>
+                  <div className="text-text-2">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</div>
+                  {o.address && <div className="text-text-2">{o.address}</div>}
+                  <div className="text-[11.5px] text-muted">
+                    {o.reference} · {new Date(o.createdAt).toLocaleString()} · {o.method === "paystack" ? "Online" : "WhatsApp"}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-bold">{formatMoney(o.total, currency)}</span>
+                  <a href={`https://wa.me/${o.customerPhone}`} target="_blank" rel="noreferrer" className="font-semibold text-accent-text">
+                    WhatsApp
+                  </a>
+                  {o.status === "pending" && (
+                    <>
+                      <button disabled={busy} onClick={() => window.confirm("Mark as paid? This records a sale and reduces stock.") && run(() => updateShopOrder(o.id, "mark_paid"), "Order marked paid.")} className="font-semibold text-green">
+                        Mark paid
+                      </button>
+                      <button disabled={busy} onClick={() => run(() => updateShopOrder(o.id, "cancel"), "Order cancelled.")} className="font-semibold text-red">
+                        Cancel
+                      </button>
+                    </>
+                  )}
+                  {o.status === "paid" && (
+                    <button disabled={busy} onClick={() => run(() => updateShopOrder(o.id, "fulfil"), "Order fulfilled.")} className="font-semibold text-accent-text">
+                      Mark delivered
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}

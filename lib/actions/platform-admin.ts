@@ -5,6 +5,7 @@ import { requirePlatformAdmin } from "@/lib/queries/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { flagByKey } from "@/lib/feature-flags";
 import { invalidateFeatureFlags } from "@/lib/feature-flags-server";
+import { audienceEmails, sendMarketingEmails, type Audience } from "@/lib/marketing-email";
 
 // Independently re-checks authorization rather than trusting that only the
 // gated /admin page could have called this — same defense-in-depth pattern
@@ -99,6 +100,7 @@ export async function unsuspendOrgApi(orgId: string): Promise<void> {
 
 type Admin = ReturnType<typeof createAdminClient>;
 const FOREVER = "876000h"; // ~100 years: Supabase Auth's way to ban until lifted
+const RECYCLE_DAYS = 30;
 
 async function logAdminAction(
   admin: Admin,
@@ -219,9 +221,10 @@ export async function setOrganizationSuspended(orgId: string, suspended: boolean
   revalidatePath("/admin/users");
 }
 
-// Permanently deletes businesses with all their data and member logins.
-// Refuses any business that is still paying (so Paystack doesn't keep
-// charging a deleted account) or that includes a platform admin.
+// Moves businesses to the recycle bin: members are locked out at once, the
+// data stays for RECYCLE_DAYS (the daily cron purges it after that) and
+// restoreOrganization puts everything back. Refuses any business that is
+// still paying or that includes a platform admin.
 export async function deleteOrganizations(
   orgIds: string[],
   confirmation: string,
@@ -229,7 +232,7 @@ export async function deleteOrganizations(
   const { email } = await requirePlatformAdmin();
   if (orgIds.length === 0 || orgIds.length > 100) throw new Error("Select between 1 and 100 businesses.");
   const admin = createAdminClient();
-  const { data: orgs } = await admin.from("organizations").select("id, name").in("id", orgIds);
+  const { data: orgs } = await admin.from("organizations").select("id, name").in("id", orgIds).is("deleted_at", null);
   if (!orgs?.length) throw new Error("Businesses not found.");
   const expected = orgs.length === 1 ? orgs[0].name.trim() : "DELETE";
   if (confirmation.trim() !== expected) {
@@ -261,20 +264,61 @@ export async function deleteOrganizations(
       skipped.push({ id: org.id, name: org.name, reason: "Includes a platform admin." });
       continue;
     }
-    const { error } = await admin.from("organizations").delete().eq("id", org.id);
+    const purgeAt = new Date(Date.now() + RECYCLE_DAYS * 86_400_000).toISOString();
+    const { error } = await admin
+      .from("organizations")
+      .update({ deleted_at: now, deleted_by: email, purge_at: purgeAt, deleted_member_ids: orgMembers.map((m) => m.id) })
+      .eq("id", org.id);
     if (error) {
       skipped.push({ id: org.id, name: org.name, reason: `Could not delete: ${error.message}` });
       continue;
     }
-    for (const m of orgMembers) {
-      const { error: authErr } = await admin.auth.admin.deleteUser(m.id);
-      if (authErr) console.error("[Inventra] auth user delete failed after org delete:", m.id, authErr);
-    }
+    for (const m of orgMembers) await setUserSuspended(admin, m.id, true);
+    await admin.from("api_accounts").upsert({ org_id: org.id, suspended_at: now, suspended_reason: "Account removed", updated_at: now });
+    await admin.from("storefronts").update({ enabled: false }).eq("org_id", org.id);
     deleted++;
-    await logAdminAction(admin, email, "business.deleted", { type: "business", id: org.id, label: org.name }, { members: orgMembers.map((m) => m.email) });
+    await logAdminAction(admin, email, "business.deleted", { type: "business", id: org.id, label: org.name }, { members: orgMembers.map((m) => m.email), purge_at: purgeAt });
   }
   revalidatePath("/admin/accounts");
   revalidatePath("/admin/users");
   revalidatePath("/admin");
+  revalidatePath("/admin/recycle-bin");
   return { deleted, skipped };
+}
+
+export async function restoreOrganization(orgId: string): Promise<void> {
+  const { email } = await requirePlatformAdmin();
+  const admin = createAdminClient();
+  const { data: org } = await admin.from("organizations").select("name, deleted_at, deleted_member_ids").eq("id", orgId).maybeSingle();
+  if (!org?.deleted_at) throw new Error("This business isn't in the recycle bin.");
+  for (const id of org.deleted_member_ids ?? []) await setUserSuspended(admin, id, false);
+  await admin.from("api_accounts").update({ suspended_at: null, suspended_reason: null, updated_at: new Date().toISOString() }).eq("org_id", orgId);
+  const { error } = await admin.from("organizations").update({ deleted_at: null, deleted_by: null, purge_at: null, deleted_member_ids: [] }).eq("id", orgId);
+  if (error) throw new Error("Could not restore this business.");
+  await logAdminAction(admin, email, "business.restored", { type: "business", id: orgId, label: org.name });
+  revalidatePath("/admin/recycle-bin");
+  revalidatePath("/admin/accounts");
+}
+
+export async function sendTestBroadcast(subject: string, body: string): Promise<void> {
+  const { email } = await requirePlatformAdmin();
+  if (!subject.trim() || !body.trim()) throw new Error("Add a subject and message.");
+  const res = await sendMarketingEmails([email], `[Test] ${subject.trim()}`, body);
+  if (!res.sent) throw new Error("The test email failed to send.");
+}
+
+export async function sendBroadcast(subject: string, body: string, audience: string, confirmation: string): Promise<{ sent: number; failed: number }> {
+  const { email } = await requirePlatformAdmin();
+  if (confirmation !== "SEND") throw new Error("Type SEND to confirm.");
+  if (!["all", "active", "inactive", "free", "paying"].includes(audience)) throw new Error("Choose who to send to.");
+  if (!subject.trim() || !body.trim()) throw new Error("Add a subject and message.");
+  const recipients = await audienceEmails(audience as Audience);
+  if (recipients.length === 0) throw new Error("Nobody matches that audience.");
+  if (recipients.length > 2000) throw new Error("Broadcasts are limited to 2,000 recipients at a time.");
+  const res = await sendMarketingEmails(recipients, subject.trim(), body);
+  const admin = createAdminClient();
+  await admin.from("admin_broadcasts").insert({ admin_email: email, audience, subject: subject.trim(), body, recipients: res.sent, failed: res.failed });
+  await logAdminAction(admin, email, "broadcast.sent", { type: "broadcast", id: audience, label: subject.trim() }, { sent: res.sent, failed: res.failed });
+  revalidatePath("/admin/broadcast");
+  return res;
 }

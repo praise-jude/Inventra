@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { touchLastSeen } from "@/lib/actions/presence";
+import { linkVisitorToUser, touchLastSeen } from "@/lib/actions/presence";
 
 const IDLE_AFTER_MS = 5 * 60 * 1000;
 const HEARTBEAT_MS = 45 * 1000;
@@ -70,6 +70,12 @@ export function PresenceProvider({
       });
 
     touchLastSeen();
+    try {
+      const visitorId = localStorage.getItem("inv_vid");
+      if (visitorId) void linkVisitorToUser(visitorId);
+    } catch {
+      // Storage blocked: the visit just stays anonymous.
+    }
     const heartbeat = window.setInterval(() => touchLastSeen(), HEARTBEAT_MS);
 
     let idleTimer: number;

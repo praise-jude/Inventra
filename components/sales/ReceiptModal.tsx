@@ -14,6 +14,21 @@ const PAYMENT_LABEL: Record<PaymentMethod, string> = {
   mobile_money: "Mobile Money",
 };
 
+function whatsappReceiptUrl(sale: SaleDetail): string {
+  const money = (n: number) => formatMoneyFor(n, sale.currency);
+  const lines = [
+    `Receipt from ${sale.orgName}`,
+    `No: ${sale.receiptNumber}`,
+    "",
+    ...sale.items.map((i) => `${i.qty} x ${i.productName}: ${money(i.lineTotal)}`),
+    "",
+    `Total: ${money(sale.total)}`,
+    `Paid by: ${paymentSummary(sale)}`,
+    "Thank you for your business!",
+  ];
+  return `https://wa.me/?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
 function paymentSummary(sale: SaleDetail): string {
   if (sale.payments.length === 0) return "—";
   if (sale.payments.length === 1) return PAYMENT_LABEL[sale.payments[0].method];
@@ -170,6 +185,14 @@ export function ReceiptModal({ saleId, onClose }: { saleId: string; onClose: () 
             >
               Close
             </button>
+            <a
+              href={whatsappReceiptUrl(sale)}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex h-[37px] items-center rounded-[9px] border border-border bg-surface px-3.5 text-[13px] font-semibold text-text hover:bg-hover"
+            >
+              WhatsApp
+            </a>
             <button
               type="button"
               onClick={handleDownload}

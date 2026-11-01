@@ -1,0 +1,234 @@
+"use server";
+
+import crypto from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { requireAdminProfile } from "@/lib/queries/session";
+import { logAudit } from "@/lib/actions/audit";
+import { checkAndRecordRateLimit } from "@/lib/rate-limit";
+import { siteUrl } from "@/lib/site-url";
+import { getShopBySlug } from "@/lib/shop";
+import { paymentPlatformFee } from "@/lib/api-platform/plans";
+import { SHOP_ORDER_PURPOSE } from "@/lib/api-platform/billing";
+import { createSubaccount, initializeSplitTransaction, listBanks, paystackKeyFor, resolveAccount } from "@/lib/api-platform/providers/paystack-api";
+import { isEmail, maskId, normalizePhone, round2 } from "@/lib/api-platform/validate";
+
+// ---------------------------------------------------------------------------
+// Customer checkout (public: no login). Prices and stock always come from
+// the database; the browser only says which products and how many.
+// ---------------------------------------------------------------------------
+
+export interface PlaceOrderInput {
+  slug: string;
+  items: { productId: string; quantity: number }[];
+  name: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  note?: string;
+  method: "paystack" | "whatsapp";
+}
+
+export type PlaceOrderResult = { ok: true; redirectUrl: string } | { ok: false; error: string };
+
+export async function placeShopOrder(input: PlaceOrderInput): Promise<PlaceOrderResult> {
+  const shop = await getShopBySlug(input.slug);
+  if (!shop) return { ok: false, error: "This shop isn't available right now." };
+
+  const name = input.name?.trim().slice(0, 120);
+  const phone = normalizePhone(input.phone ?? "");
+  const email = input.email?.trim().toLowerCase() || undefined;
+  if (!name) return { ok: false, error: "Enter your name." };
+  if (!phone) return { ok: false, error: "Enter a valid phone number." };
+  if (email && !isEmail(email)) return { ok: false, error: "Enter a valid email address." };
+  if (input.method === "paystack" && !email) return { ok: false, error: "Enter your email to pay online." };
+  if (input.method === "paystack" && !shop.canPayOnline) return { ok: false, error: "Online payment isn't available for this shop." };
+  if (input.method === "whatsapp" && !shop.whatsappPhone) return { ok: false, error: "This shop doesn't take WhatsApp orders." };
+
+  const lines = (input.items ?? []).filter((i) => Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= 999);
+  if (lines.length === 0 || lines.length > 50) return { ok: false, error: "Your cart is empty." };
+
+  const h = await headers();
+  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() ?? h.get("x-real-ip") ?? "unknown";
+  if (!(await checkAndRecordRateLimit("shop_order", `${input.slug}:${ip}`))) {
+    return { ok: false, error: "Too many orders from this network. Please try again in a few minutes." };
+  }
+
+  const admin = createAdminClient();
+  const { data: products } = await admin
+    .from("products")
+    .select("id, name, sell_price, qty_on_hand, qty_reserved")
+    .eq("org_id", shop.orgId)
+    .is("archived_at", null)
+    .eq("is_active", true)
+    .in("id", lines.map((l) => l.productId));
+  const byId = new Map((products ?? []).map((p) => [p.id, p]));
+
+  const items = [];
+  for (const line of lines) {
+    const p = byId.get(line.productId);
+    if (!p) return { ok: false, error: "An item in your cart is no longer available." };
+    const available = Math.max(0, p.qty_on_hand - (p.qty_reserved ?? 0));
+    if (line.quantity > available) return { ok: false, error: `Only ${available} of ${p.name} left.` };
+    items.push({ productId: p.id, name: p.name, quantity: line.quantity, unitPrice: Number(p.sell_price) });
+  }
+  const total = round2(items.reduce((s, i) => s + i.quantity * i.unitPrice, 0));
+  if (total <= 0) return { ok: false, error: "Your cart is empty." };
+
+  const reference = `SO-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+  const fee = input.method === "paystack" ? paymentPlatformFee(total) : 0;
+  const base = await siteUrl();
+  const orderUrl = `${base}/shop/${shop.slug}/order/${reference}`;
+
+  const { data: order, error } = await admin
+    .from("shop_orders")
+    .insert({
+      org_id: shop.orgId,
+      reference,
+      customer_name: name,
+      customer_phone: phone,
+      customer_email: email ?? null,
+      delivery_address: input.address?.trim().slice(0, 500) || null,
+      note: input.note?.trim().slice(0, 500) || null,
+      items,
+      total,
+      platform_fee: fee,
+      payment_method: input.method,
+    })
+    .select("id")
+    .single();
+  if (error) return { ok: false, error: "Could not place your order. Please try again." };
+
+  if (input.method === "whatsapp") {
+    const lineText = items.map((i) => `${i.quantity} x ${i.name}`).join("\n");
+    const text = `Hello ${shop.name}, I'd like to order:\n${lineText}\nTotal: ${total.toLocaleString("en-NG")} ${shop.currency}\nOrder ${reference}\nName: ${name}`;
+    return { ok: true, redirectUrl: `https://wa.me/${shop.whatsappPhone}?text=${encodeURIComponent(text)}` };
+  }
+
+  try {
+    const { data: store } = await admin.from("storefronts").select("subaccount_code").eq("org_id", shop.orgId).single();
+    const tx = await initializeSplitTransaction(paystackKeyFor("live")!, {
+      email: email!,
+      amountKobo: Math.round(total * 100),
+      reference,
+      callbackUrl: orderUrl,
+      subaccount: store!.subaccount_code!,
+      platformFeeKobo: Math.round(fee * 100),
+      // No org_id key: the subscription webhook treats that as an app renewal.
+      metadata: { purpose: SHOP_ORDER_PURPOSE, order_id: order.id },
+    });
+    return { ok: true, redirectUrl: tx.authorization_url };
+  } catch (err) {
+    console.error("[Inventra] shop checkout failed:", reference, err);
+    await admin.from("shop_orders").update({ status: "cancelled" }).eq("id", order.id);
+    return { ok: false, error: "Online payment isn't working right now. Please try again." };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Owner side (Online Shop page). requireAdminProfile checks every call.
+// ---------------------------------------------------------------------------
+
+export interface SaveShopInput {
+  slug: string;
+  displayName: string;
+  description: string;
+  whatsappPhone: string;
+  deliveryNote: string;
+  enabled: boolean;
+}
+
+export async function saveStorefront(input: SaveShopInput): Promise<void> {
+  const { org } = await requireAdminProfile();
+  const slug = input.slug.trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) throw new Error("Shop link must be 3–50 lowercase letters, numbers or hyphens.");
+  const displayName = input.displayName.trim().slice(0, 120);
+  if (!displayName) throw new Error("Enter your shop name.");
+  const rawPhone = input.whatsappPhone.trim();
+  const whatsapp = rawPhone ? normalizePhone(rawPhone) : null;
+  if (rawPhone && !whatsapp) throw new Error("Enter a valid WhatsApp number.");
+
+  const { error } = await createAdminClient()
+    .from("storefronts")
+    .upsert({
+      org_id: org.id,
+      slug,
+      display_name: displayName,
+      description: input.description.trim().slice(0, 500) || null,
+      whatsapp_phone: whatsapp,
+      delivery_note: input.deliveryNote.trim().slice(0, 300) || null,
+      enabled: input.enabled,
+      updated_at: new Date().toISOString(),
+    });
+  if (error) {
+    if (error.code === "23505") throw new Error("That shop link is taken. Try another.");
+    throw new Error("Could not save your shop.");
+  }
+  revalidatePath("/online-shop");
+}
+
+export async function listShopBanks() {
+  await requireAdminProfile();
+  const key = paystackKeyFor("live");
+  return key ? listBanks(key) : [];
+}
+
+export async function connectShopBank(input: { bankCode: string; accountNumber: string }): Promise<{ accountName: string }> {
+  const { profile, org } = await requireAdminProfile();
+  if (!/^\d{10}$/.test(input.accountNumber)) throw new Error("Account number must be 10 digits.");
+  const admin = createAdminClient();
+  const { data: store } = await admin.from("storefronts").select("display_name").eq("org_id", org.id).maybeSingle();
+  if (!store) throw new Error("Save your shop details first.");
+  const key = paystackKeyFor("live");
+  if (!key) throw new Error("Online payment isn't available yet.");
+
+  const resolved = await resolveAccount(key, input.accountNumber, input.bankCode);
+  const sub = await createSubaccount(key, { businessName: store.display_name, bankCode: input.bankCode, accountNumber: input.accountNumber, email: profile.email });
+  const banks = await listBanks(key);
+  const { error } = await admin
+    .from("storefronts")
+    .update({
+      subaccount_code: sub.subaccount_code,
+      bank_name: banks.find((b) => b.code === input.bankCode)?.name ?? null,
+      account_number_masked: maskId(input.accountNumber, 4),
+      account_name: resolved.accountName,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("org_id", org.id);
+  if (error) throw new Error("Could not save your bank details.");
+  await logAudit({
+    orgId: org.id,
+    actorId: profile.id,
+    actorName: `${profile.first_name} ${profile.last_name}`,
+    actorRole: profile.role,
+    action: "online_shop.bank_connected",
+    module: "Settings",
+    entityType: "storefront",
+    entityId: org.id,
+    entityLabel: resolved.accountName,
+  });
+  revalidatePath("/online-shop");
+  return { accountName: resolved.accountName };
+}
+
+export async function updateShopOrder(orderId: string, action: "mark_paid" | "fulfil" | "cancel"): Promise<void> {
+  const { org } = await requireAdminProfile();
+  const admin = createAdminClient();
+  const { data: order } = await admin.from("shop_orders").select("id, status").eq("org_id", org.id).eq("id", orderId).maybeSingle();
+  if (!order) throw new Error("Order not found.");
+
+  if (action === "mark_paid") {
+    if (order.status !== "pending") throw new Error("Only pending orders can be marked paid.");
+    const { error } = await admin.rpc("apply_shop_order", { p_order_id: order.id, p_payment_method: "bank_transfer" });
+    if (error) throw new Error("Could not record this order.");
+  } else if (action === "fulfil") {
+    if (order.status !== "paid") throw new Error("Only paid orders can be fulfilled.");
+    await admin.from("shop_orders").update({ status: "fulfilled" }).eq("id", order.id);
+  } else {
+    // Paid orders already became sales; reverse those from the Sales page.
+    if (order.status !== "pending") throw new Error("Only pending orders can be cancelled here.");
+    await admin.from("shop_orders").update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending");
+  }
+  revalidatePath("/online-shop");
+}
