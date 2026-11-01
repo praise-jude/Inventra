@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renewDueAccounts } from "@/lib/api-platform/billing";
+import { reconcilePendingBills } from "@/lib/api-platform/services/bills";
 import { sendWinbackEmails } from "@/lib/marketing-email";
 
 export const maxDuration = 300;
@@ -46,6 +47,11 @@ export async function GET(req: NextRequest) {
     purged++;
   }
 
+  const bills = await reconcilePendingBills(admin).catch((err) => {
+    console.error("[Inventra] bill reconciliation failed:", err);
+    return null;
+  });
+
   const winback = await sendWinbackEmails(admin).catch((err) => {
     console.error("[Inventra] win-back emails failed:", err);
     return 0;
@@ -54,6 +60,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     purged,
+    bills,
     winback,
     ranAt: new Date().toISOString(),
     renewals,

@@ -7,6 +7,7 @@ import { DashboardShowcase } from "./DashboardShowcase";
 import { MobileShowcase } from "./MobileShowcase";
 import { WhyInventra } from "./WhyInventra";
 import { AISection } from "./AISection";
+import { ApiShowcase } from "./ApiShowcase";
 import { CTA } from "./CTA";
 import { Footer } from "./Footer";
 import { getPublicPlatformStats } from "@/lib/queries/platform-stats";
@@ -31,6 +32,7 @@ export async function LandingPage() {
         <MobileShowcase />
         <WhyInventra />
         <AISection />
+        <ApiShowcase />
         <Stats stats={stats} />
         <Pricing />
         <Testimonials />

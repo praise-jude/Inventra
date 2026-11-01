@@ -105,8 +105,12 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong>API Platform providers</strong>, only when you call the matching API: Termii
-              (SMS), Dojah (identity verification), Shipbubble (shipping), Anthropic (AI support
-              chatbot) and Paystack (payments).
+              and Africa&apos;s Talking (SMS and voice), Dojah, Prembly and Smile ID (identity
+              verification, including face and ID document checks, which need the person&apos;s
+              consent; photos are not stored), VTpass (bill payments), Shipbubble (shipping),
+              Anthropic and OpenAI (AI features), ExchangeRate-API (currency rates) and Paystack
+              (payments). WhatsApp, Google Maps, Cloudinary and Firebase are used only through an
+              account you connect yourself, and your credentials are stored encrypted.
             </li>
           </ul>
           <p className="mt-1.5">

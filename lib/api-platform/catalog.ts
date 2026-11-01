@@ -21,9 +21,16 @@ export type ServiceKey =
   | "chatbot"
   | "loyalty"
   | "recommendations"
-  | "documents";
+  | "documents"
+  | "bills"
+  | "whatsapp"
+  | "push"
+  | "maps"
+  | "media"
+  | "ai"
+  | "fx";
 
-export type ServiceCategory = "Commerce" | "Inventory" | "Business" | "Trust & Safety" | "Engagement";
+export type ServiceCategory = "Commerce" | "Inventory" | "Business" | "Trust & Safety" | "Engagement" | "Fintech" | "Developer Tools";
 
 export interface ServiceInfo {
   key: ServiceKey;
@@ -124,13 +131,13 @@ export const SERVICES: ServiceInfo[] = [
   },
   {
     key: "notifications",
-    name: "SMS, Email & OTP",
+    name: "SMS, Voice, Email & OTP",
     category: "Engagement",
     icon: "✉️",
     tagline: "Transactional SMS and email to Nigerian numbers, plus one-time passcodes.",
-    description: "Send SMS (DND route) and email, and run OTP verification with expiry and attempt limits.",
+    description: "Send SMS (DND route, with a backup route) and email, and run OTP verification by SMS, voice call or email with expiry and attempt limits.",
     billing: "wallet",
-    billingNote: "Per message from your wallet (SMS ₦6/page, email ₦2, OTP ₦8)",
+    billingNote: "Per message from your wallet (SMS ₦6/page, email ₦2, OTP ₦8, voice OTP ₦25)",
     sandbox: "Nothing is sent; OTP codes are returned in the response for testing.",
   },
   {
@@ -160,11 +167,11 @@ export const SERVICES: ServiceInfo[] = [
     name: "Identity Verification (KYC)",
     category: "Trust & Safety",
     icon: "🪪",
-    tagline: "Verify NIN, BVN, phone numbers, bank accounts and CAC businesses.",
-    description: "Check identity numbers against government records and score name/date-of-birth matches. Only match results are stored.",
+    tagline: "Verify NIN, BVN, CAC, faces, ID documents and IDs across Africa.",
+    description: "Check identity numbers against government records, compare a selfie with an ID photo, read ID documents, and run ID checks in other African countries. Only match results are stored.",
     billing: "wallet",
-    billingNote: "Per check from your wallet (NIN ₦150, BVN ₦120, CAC ₦250, bank ₦30)",
-    sandbox: "Dojah sandbox when configured; otherwise deterministic test data.",
+    billingNote: "Per check from your wallet (NIN ₦150, BVN ₦120, CAC ₦250, bank ₦30, face ₦200, document ₦300, international ₦500)",
+    sandbox: "Dojah sandbox when configured; otherwise deterministic test data. Face, document and international checks are simulated.",
   },
   {
     key: "fraud",
@@ -250,6 +257,85 @@ export const SERVICES: ServiceInfo[] = [
     billingNote: "Counts towards your plan's storage allowance",
     sandbox: "Fully functional with a 50 MB sandbox allowance.",
   },
+  {
+    key: "bills",
+    name: "Bills & VTU",
+    category: "Fintech",
+    icon: "⚡",
+    tagline: "Sell airtime, data, electricity tokens, cable TV and exam PINs from your own app.",
+    description:
+      "One API for every major network, electricity company and TV provider. Verify a meter or smartcard, then buy. Safe retries with your own reference, so a customer is never charged twice.",
+    billing: "wallet",
+    billingNote: "Face value from your wallet, plus ₦100 on electricity and cable TV",
+    sandbox: "VTpass sandbox when configured; otherwise simulated, with test numbers for failed and pending purchases.",
+  },
+  {
+    key: "whatsapp",
+    name: "WhatsApp Messaging",
+    category: "Engagement",
+    icon: "🟢",
+    tagline: "Send order updates, receipts and payment reminders on WhatsApp.",
+    description:
+      "Connect your own WhatsApp Business number once, then send text and approved template messages through your Inventra key, with every message logged.",
+    billing: "wallet",
+    billingNote: "₦3 per message from your wallet. Connect your own WhatsApp Business account; Meta bills its message charges to you",
+    sandbox: "Nothing is sent and no WhatsApp account is needed.",
+  },
+  {
+    key: "push",
+    name: "Push Notifications",
+    category: "Engagement",
+    icon: "🔔",
+    tagline: "Send push notifications to your Android, iOS and web users.",
+    description: "Connect your Firebase project once, then send to up to 100 devices per call. Expired device tokens are reported so you can remove them.",
+    billing: "wallet",
+    billingNote: "₦0.50 per device from your wallet. Connect your own Firebase project",
+    sandbox: "Nothing is sent and no Firebase project is needed.",
+  },
+  {
+    key: "maps",
+    name: "Maps & Location",
+    category: "Developer Tools",
+    icon: "📍",
+    tagline: "Turn addresses into coordinates, measure delivery distance and find places.",
+    description: "Geocode addresses, get driving distance and time for delivery pricing, and search for businesses and places.",
+    billing: "wallet",
+    billingNote: "₦1 per request from your wallet. Connect your own Google Maps key; Google bills its usage to you",
+    sandbox: "Simulated with major Nigerian cities and estimated distances. No key needed.",
+  },
+  {
+    key: "media",
+    name: "Image & Media",
+    category: "Developer Tools",
+    icon: "🖼️",
+    tagline: "Upload product images and get fast, resized versions for every screen.",
+    description: "Upload images, get thumbnail and web-optimised links automatically, and create any size you need.",
+    billing: "wallet",
+    billingNote: "₦2 per upload from your wallet. Connect your own Cloudinary account",
+    sandbox: "Simulated: nothing is uploaded and no account is needed.",
+  },
+  {
+    key: "ai",
+    name: "AI Business Assistant",
+    category: "Developer Tools",
+    icon: "🤖",
+    tagline: "Write product descriptions, draft customer replies, summarise and sort text.",
+    description: "Ready-made AI tasks for businesses, in English, Pidgin, Yoruba, Igbo or Hausa. No AI account or dollar card needed.",
+    billing: "wallet",
+    billingNote: "₦15 per task from your wallet",
+    sandbox: "Returns realistic sample text; no AI is called.",
+  },
+  {
+    key: "fx",
+    name: "Exchange Rates",
+    category: "Developer Tools",
+    icon: "💱",
+    tagline: "Currency rates and conversion, including naira, for multi-currency pricing.",
+    description: "Get the latest rates against any base currency and convert amounts. Rates update daily and are reference rates, not bank or parallel-market rates.",
+    billing: "quota",
+    billingNote: "Included in your plan's monthly calls",
+    sandbox: "Fixed sample rates, so your tests give the same answer every time.",
+  },
 ];
 
 export const SERVICE_KEYS = SERVICES.map((s) => s.key);
@@ -258,4 +344,4 @@ export function serviceByKey(key: string): ServiceInfo | undefined {
   return SERVICES.find((s) => s.key === key);
 }
 
-export const SERVICE_CATEGORIES: ServiceCategory[] = ["Commerce", "Inventory", "Business", "Trust & Safety", "Engagement"];
+export const SERVICE_CATEGORIES: ServiceCategory[] = ["Commerce", "Fintech", "Inventory", "Business", "Trust & Safety", "Engagement", "Developer Tools"];
