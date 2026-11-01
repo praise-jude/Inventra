@@ -98,6 +98,12 @@ export default function PrivacyPage() {
             <li><strong>Expo / Google Firebase Cloud Messaging</strong> — push notification delivery on the mobile app.</li>
             <li><strong>Vercel</strong> — web application hosting, and the approximate location used in our analytics.</li>
             <li>
+              <strong>Google AdMob</strong> — shows advertising to Free plan users of the mobile app.
+              Google may collect your device&apos;s advertising ID, IP address and app usage to
+              deliver and measure ads. You can reset or delete your advertising ID in your
+              device settings, and where the law requires it we ask for your consent first.
+            </li>
+            <li>
               <strong>API Platform providers</strong>, only when you call the matching API: Termii
               (SMS), Dojah (identity verification), Shipbubble (shipping), Anthropic (AI support
               chatbot) and Paystack (payments).
