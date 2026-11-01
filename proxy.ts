@@ -60,6 +60,7 @@ export const config = {
   // webhook and cron routes authenticate themselves (signature / bearer
   // secret) and have no Supabase user session to check — running the
   // auth/onboarding/subscription gate against them would just redirect
-  // every call to /login.
-  matcher: ["/((?!api/(?!mobile/)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // every call to /login. .txt/.xml are excluded so crawlers can read
+  // robots.txt, sitemap.xml and AdMob's app-ads.txt without a login.
+  matcher: ["/((?!api/(?!mobile/)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|txt|xml)$).*)"],
 };
