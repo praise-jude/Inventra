@@ -23,6 +23,7 @@ const PLATFORM: FeatureFlagDef[] = [
   { key: "site_tracking", label: "Website visitor tracking", description: "Record page views for the Website visitors report.", group: "Platform" },
   { key: "install_tracking", label: "App install tracking", description: "Record mobile app installs and opens for the App downloads report.", group: "Platform" },
   { key: "mobile_ads", label: "Mobile app ads", description: "Show AdMob banners to Free plan users in the mobile app.", group: "Platform" },
+  { key: "rewarded_ads", label: "Rewarded ads", description: "Let Free plan users watch an ad in the mobile app for more Free plan room (up to 3 a day). Off until you turn it on.", group: "Platform" },
   { key: "online_shops", label: "Online shops", description: "Public shop pages and online ordering for every business.", group: "Platform" },
   { key: "winback_emails", label: "Win-back reminder emails", description: "Automatically email owners who stop using Inventra (at most once a month). Off until you turn it on.", group: "Platform" },
 ];
