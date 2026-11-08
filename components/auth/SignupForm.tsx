@@ -55,6 +55,7 @@ export function SignupForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
+  const [resend, setResend] = useState<"idle" | "sending" | "sent" | "error">("idle");
 
   const states = useMemo(() => statesForCountry(country), [country]);
   const strength = passwordStrength(password);
@@ -111,6 +112,16 @@ export function SignupForm() {
     setAwaitingConfirmation(true);
   }
 
+  async function handleResend() {
+    setResend("sending");
+    const { error: resendError } = await createClient().auth.resend({
+      type: "signup",
+      email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/dashboard` },
+    });
+    setResend(resendError ? "error" : "sent");
+  }
+
   async function handleGoogle() {
     setError(null);
     const supabase = createClient();
@@ -135,6 +146,20 @@ export function SignupForm() {
           We sent a confirmation link to <b className="text-text">{email}</b>. Click it to
           activate your workspace, then come back and sign in.
         </p>
+        <p className="mt-3 text-[13px] text-text-2">Not there after a minute? Check your Spam or Promotions folder.</p>
+        <Button
+          type="button"
+          variant="secondary"
+          className="mt-5 w-full"
+          loading={resend === "sending"}
+          disabled={resend === "sent"}
+          onClick={handleResend}
+        >
+          {resend === "sent" ? "Email sent again" : "Resend email"}
+        </Button>
+        {resend === "error" && (
+          <p className="mt-2 text-[12.5px] text-red">Couldn&apos;t resend right now. Wait a minute and try again.</p>
+        )}
         <p className="mt-6 text-center text-[13.5px] text-text-2">
           <Link href="/login" className="font-semibold text-accent-text">
             ← Back to sign in

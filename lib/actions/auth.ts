@@ -107,6 +107,17 @@ export interface RegisterAccountInput {
 
 export type RegisterAccountResult = { ok: true; hasSession: boolean } | { ok: false; error: string };
 
+// Supabase answers a signup for an already-registered email with a user that
+// has no identities and sends no email (so it can't be used to probe which
+// emails exist). Without this check the form showed "Check your email" for a
+// message that never comes.
+const EXISTING_ACCOUNT_MESSAGE =
+  'An account with this email already exists. Sign in instead, or use "Forgot password" if you don\'t remember it.';
+
+function isExistingAccount(user: { identities?: unknown[] } | null): boolean {
+  return !!user && Array.isArray(user.identities) && user.identities.length === 0;
+}
+
 export async function registerAccount(input: RegisterAccountInput): Promise<RegisterAccountResult> {
   // Platform admin switch (/admin/features). Staff joining an existing
   // business via branch code or invite are unaffected.
@@ -174,6 +185,7 @@ export async function registerAccount(input: RegisterAccountInput): Promise<Regi
   );
 
   if (error) return { ok: false, error: friendlyAuthErrorMessage(error.message) };
+  if (isExistingAccount(data.user)) return { ok: false, error: EXISTING_ACCOUNT_MESSAGE };
 
   // Fire-and-forget — a delayed/failed welcome email should never block
   // account creation, matching sendEmail()'s own no-throw contract.
@@ -250,6 +262,7 @@ export async function joinBranchAsManager(input: JoinBranchInput): Promise<JoinB
     const message = error.message?.includes("branch code") ? "Invalid or expired branch code." : friendlyAuthErrorMessage(error.message);
     return { ok: false, error: message };
   }
+  if (isExistingAccount(data.user)) return { ok: false, error: EXISTING_ACCOUNT_MESSAGE };
 
   return { ok: true, hasSession: !!data.session };
 }
