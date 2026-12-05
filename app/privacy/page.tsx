@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { CURRENT_TERMS_VERSION } from "@/lib/terms";
+
+export const metadata: Metadata = {
+  title: "Privacy policy",
+  description: "How Inventra collects, uses and protects your business and customer data.",
+  alternates: { canonical: "/privacy" },
+};
 
 export default function PrivacyPage() {
   return (

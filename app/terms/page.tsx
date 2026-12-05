@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import { CURRENT_TERMS_VERSION } from "@/lib/terms";
+
+export const metadata: Metadata = {
+  title: "Terms of service",
+  description: "The terms for using Inventra's inventory, POS and business management service.",
+  alternates: { canonical: "/terms" },
+};
 
 export default function TermsPage() {
   return (

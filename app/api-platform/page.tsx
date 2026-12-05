@@ -24,7 +24,7 @@ import { SERVICES, type ServiceKey } from "@/lib/api-platform/catalog";
 import { API_PLANS, PAYMENT_FEE, SANDBOX_LIMITS, WALLET_PRICES } from "@/lib/api-platform/plans";
 import { isLive } from "@/lib/api-platform/availability";
 
-const TITLE = "Inventra APIs: payments, SMS & OTP, KYC and inventory for Nigerian businesses";
+const TITLE = "Inventra APIs: payments, SMS, KYC and inventory";
 const DESCRIPTION =
   "Accept payments, send SMS and OTP codes, verify NIN, BVN and CAC, ship parcels and run inventory with one API key. Priced in naira, billed through Paystack, free sandbox.";
 
