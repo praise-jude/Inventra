@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { LandingPage } from "@/components/marketing/LandingPage";
+import { PLANS } from "@/lib/billing-plans";
 
 export const metadata: Metadata = {
   title: "Inventra — Smart Inventory. Smarter Business.",
@@ -35,16 +36,14 @@ const jsonLd = {
   operatingSystem: "Web, iOS, Android",
   description:
     "AI-powered inventory, POS, sales, and business management platform for SMEs — with offline sync, multi-branch support, and real-time analytics.",
+  // Prices come from the real plans. No review stars: Google only allows them for reviews shown on the page that
+  // real customers wrote, and invented ones can get the whole site removed from search.
   offers: {
-    "@type": "Offer",
-    price: "0",
+    "@type": "AggregateOffer",
     priceCurrency: "NGN",
-    description: "Free 6-day trial with full access",
-  },
-  aggregateRating: {
-    "@type": "AggregateRating",
-    ratingValue: "4.8",
-    ratingCount: "312",
+    lowPrice: "0",
+    highPrice: String(Math.max(...PLANS.map((p) => p.price))),
+    offerCount: String(PLANS.length),
   },
   // Only the X profile is real today — the other footer social links are
   // placeholders, so they're deliberately left out of sameAs rather than
