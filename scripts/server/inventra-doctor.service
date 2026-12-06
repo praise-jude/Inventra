@@ -1,0 +1,8 @@
+[Unit]
+Description=Royal Inventra auto-repair (doctor)
+After=network-online.target inventra.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env node /opt/inventra/doctor/inventra-doctor.mjs
+TimeoutStartSec=300
