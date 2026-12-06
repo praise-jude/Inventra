@@ -9,6 +9,7 @@ const TABS = [
   { href: "/settings/roles", label: "Roles" },
   { href: "/developers/keys", label: "API Keys" },
   { href: "/settings/notifications", label: "Notifications" },
+  { href: "/settings/owner-alerts", label: "Reports & alerts" },
   { href: "/settings/integrations", label: "Integrations" },
   { href: "/settings/printing", label: "Printing" },
   { href: "/settings/approvals", label: "Approvals" },
