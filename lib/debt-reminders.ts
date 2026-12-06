@@ -33,13 +33,7 @@ export function reminderMessage(orgName: string, currency: string, d: Pick<Debto
   return `Hello ${first}, this is a friendly reminder from ${orgName}: your balance is ${formatMoney(Number(d.amount_owed), currency)}. You can pay securely here: ${payLink(d.pay_token)} Thank you!`;
 }
 
-// Free for the business: opens WhatsApp on the owner's own phone with the
-// message ready to send.
-export function whatsappLink(phone: string, message: string): string | null {
-  const digits = phone.replace(/\D/g, "");
-  const intl = /^0\d{10}$/.test(digits) ? `234${digits.slice(1)}` : digits;
-  return intl.length >= 8 ? `https://wa.me/${intl}?text=${encodeURIComponent(message)}` : null;
-}
+export { whatsappLink } from "@/lib/whatsapp";
 
 async function isPremium(admin: Admin, orgId: string): Promise<boolean> {
   const { data, error } = await admin.rpc("org_is_premium", { p_org_id: orgId });
