@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useToast } from "@/components/app/ToastProvider";
 import { connectShopBank, listShopBanks, saveStorefront, updateShopOrder } from "@/lib/actions/shop";
 import { formatMoney } from "@/lib/currency";
+import { isScanAndGo } from "@/lib/scan-and-go";
+import { ScanGoSign } from "@/components/shop/ScanGoSign";
 
 export interface ShopSettings {
   slug: string;
@@ -47,8 +49,12 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
   const [banks, setBanks] = useState<{ name: string; code: string }[]>([]);
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
+  const [find, setFind] = useState("");
 
   const link = `${siteUrl}/shop/${s.slug}`;
+  const needle = find.trim().toUpperCase();
+  // Door staff type the code from a customer's exit pass (its last 6 characters).
+  const shownOrders = needle ? orders.filter((o) => o.reference.toUpperCase().includes(needle) || o.customerName.toUpperCase().includes(needle)) : orders;
   const field = "h-9 w-full rounded-[8px] border border-border bg-surface px-2.5 text-[13px] outline-none focus:border-accent";
 
   async function run(fn: () => Promise<unknown>, ok: string) {
@@ -162,13 +168,26 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
         )}
       </section>
 
+      {initial.slug && <ScanGoSign link={`${link}/scan`} shopName={s.displayName} canPayOnline={!!initial.bankName} />}
+
       <section className="rounded-2xl border border-border bg-surface shadow-[var(--shadow-sm)]">
-        <h2 className="border-b border-border-2 px-5 py-3.5 text-[14px] font-bold">Orders</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-2 px-5 py-3">
+          <h2 className="text-[14px] font-bold">Orders</h2>
+          {orders.length > 0 && (
+            <input
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder="Find by pass code or name"
+              aria-label="Find an order"
+              className={`${field} max-w-[220px]`}
+            />
+          )}
+        </div>
         {orders.length === 0 ? (
           <p className="px-5 py-8 text-center text-[13px] text-muted">No orders yet. Share your shop link to get started.</p>
         ) : (
           <ul className="divide-y divide-border-2">
-            {orders.map((o) => (
+            {shownOrders.map((o) => (
               <li key={o.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3 text-[13px]">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 font-semibold">
@@ -178,7 +197,7 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
                   <div className="text-text-2">{o.items.map((i) => `${i.quantity} × ${i.name}`).join(", ")}</div>
                   {o.address && <div className="text-text-2">{o.address}</div>}
                   <div className="text-[11.5px] text-muted">
-                    {o.reference} · {new Date(o.createdAt).toLocaleString()} · {o.method === "paystack" ? "Online" : "WhatsApp"}
+                    {o.reference} · {new Date(o.createdAt).toLocaleString()} · {isScanAndGo(o.reference) ? "Scan & Go (in shop)" : o.method === "paystack" ? "Online" : "WhatsApp"}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
@@ -197,8 +216,8 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
                     </>
                   )}
                   {o.status === "paid" && (
-                    <button disabled={busy} onClick={() => run(() => updateShopOrder(o.id, "fulfil"), "Order fulfilled.")} className="font-semibold text-accent-text">
-                      Mark delivered
+                    <button disabled={busy} onClick={() => run(() => updateShopOrder(o.id, "fulfil"), isScanAndGo(o.reference) ? "Exit pass marked used." : "Order fulfilled.")} className="font-semibold text-accent-text">
+                      {isScanAndGo(o.reference) ? "Handed over" : "Mark delivered"}
                     </button>
                   )}
                 </div>
