@@ -380,7 +380,7 @@ async function everyTenMinutes() {
 
   // A burst of errors in the app's own log
   const log = sh("journalctl", ["-u", "inventra", "--since", "-10 min", "-o", "cat", "--no-pager"]).out.split("\n");
-  const errors = log.filter((l) => /⨯|\bError\b|Unhandled/.test(l) && !/Dynamic server usage|NEXT_REDIRECT|NEXT_NOT_FOUND/.test(l));
+  const errors = log.filter((l) => /⨯|\bError\b|Unhandled/.test(l) && !/Dynamic server usage|NEXT_REDIRECT|NEXT_NOT_FOUND|Failed to find Server Action|older or newer deployment/.test(l));
   const hide = (l) => l.replace(/(eyJ|sk_|pk_)[\w.-]+/g, "[hidden]").slice(0, 300);
   if (errors.length >= 30) {
     problem("errors", `⚠️ Royal Inventra logged ${errors.length} errors in the last 10 minutes. Latest: ${hide(errors[errors.length - 1])}`);
