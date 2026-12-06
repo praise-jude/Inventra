@@ -10,7 +10,7 @@
 //      collected through the Payments API.
 //
 // Prices are in naira. Revisit WALLET_PRICES against the live provider rate
-// cards (Termii, Dojah, Shipbubble, Anthropic) before launch — margin is the
+// cards (Termii, Dojah, Prembly, Smile ID, Shipbubble, OpenAI) before launch — margin is the
 // difference.
 
 export type ApiPlanKey = "free" | "starter" | "growth" | "scale";
@@ -85,13 +85,23 @@ export const WALLET_PRICES = {
   email: 2,
   otp_sms: 8,
   otp_email: 3,
+  otp_voice: 25,
   kyc_nin: 150,
   kyc_bvn: 120,
   kyc_phone: 100,
   kyc_cac: 250,
   kyc_bank_account: 30,
+  kyc_face: 200,
+  kyc_document: 300,
+  kyc_international: 500,
   chatbot_message: 40,
   shipping_label_fee: 250,
+  bill_service_fee: 100,
+  whatsapp_message: 3,
+  push_device: 0.5,
+  maps_request: 1,
+  media_upload: 2,
+  ai_task: 15,
 } as const;
 export type WalletPriceKey = keyof typeof WALLET_PRICES;
 
@@ -100,13 +110,23 @@ export const WALLET_PRICE_LABELS: Record<WalletPriceKey, string> = {
   email: "Transactional email (per recipient)",
   otp_sms: "OTP via SMS",
   otp_email: "OTP via email",
+  otp_voice: "OTP via voice call",
   kyc_nin: "NIN lookup",
   kyc_bvn: "BVN validation",
   kyc_phone: "Phone number lookup",
   kyc_cac: "CAC business lookup",
   kyc_bank_account: "Bank account name check",
+  kyc_face: "Face match",
+  kyc_document: "ID document check",
+  kyc_international: "International ID check",
   chatbot_message: "AI chatbot reply",
   shipping_label_fee: "Shipping label (added to the courier rate)",
+  bill_service_fee: "Electricity or cable TV payment (added to the amount paid)",
+  whatsapp_message: "WhatsApp message (Meta's own charges are billed to your account)",
+  push_device: "Push notification (per device)",
+  maps_request: "Maps request (Google's own charges are billed to your account)",
+  media_upload: "Image upload",
+  ai_task: "AI business task",
 };
 
 // Payments API: Inventra's cut of each successful collection, settled

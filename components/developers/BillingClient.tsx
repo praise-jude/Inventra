@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { setApiAutoRenew, startApiPlanCheckout, startWalletTopup } from "@/lib/actions/api-platform";
 import { API_PLANS, WALLET_PRICES, WALLET_PRICE_LABELS, WALLET_TOPUP_MIN, WALLET_TOPUP_PRESETS, PAYMENT_FEE, type ApiPlanKey, type WalletPriceKey } from "@/lib/api-platform/plans";
+import { SERVICES } from "@/lib/api-platform/catalog";
 import type { AccountSummary } from "@/lib/api-platform/account";
 import type { WalletTxnRow } from "@/lib/queries/api-platform";
 import { useToast } from "@/components/app/ToastProvider";
@@ -70,7 +71,7 @@ export function BillingClient({ account, transactions }: { account: AccountSumma
                   <li>{p.ratePerMinute.toLocaleString()} requests/minute</li>
                   <li>{formatBytes(p.storageBytes)} file storage</li>
                   <li>{p.support} support</li>
-                  <li>All 18 APIs + free sandbox</li>
+                  <li>All {SERVICES.length} APIs + free sandbox</li>
                 </ul>
                 {isCurrent ? (
                   <div className="mt-3 rounded-[8px] bg-hover py-2 text-center text-[12.5px] font-semibold text-text-2">

@@ -10,6 +10,7 @@ import {
   GraduationCap,
   KeyRound,
   Landmark,
+  MessageCircle,
   MessageSquare,
   Rocket,
   ShieldCheck,
@@ -17,6 +18,7 @@ import {
   Truck,
   Wallet,
   X,
+  Zap,
 } from "lucide-react";
 import { Navbar } from "@/components/marketing/Navbar";
 import { Footer } from "@/components/marketing/Footer";
@@ -24,9 +26,9 @@ import { SERVICES, type ServiceKey } from "@/lib/api-platform/catalog";
 import { API_PLANS, PAYMENT_FEE, SANDBOX_LIMITS, WALLET_PRICES } from "@/lib/api-platform/plans";
 import { isLive } from "@/lib/api-platform/availability";
 
-const TITLE = "Inventra APIs: payments, SMS, KYC and inventory";
+const TITLE = "Inventra APIs: payments, bills, SMS, WhatsApp and KYC";
 const DESCRIPTION =
-  "Accept payments, send SMS and OTP codes, verify NIN, BVN and CAC, ship parcels and run inventory with one API key. Priced in naira, billed through Paystack, free sandbox.";
+  "Accept payments, sell airtime and electricity, send SMS and WhatsApp messages, verify NIN, BVN and faces, and run inventory with one API key. Priced in naira, free sandbox.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -67,11 +69,29 @@ const FEATURED: Featured[] = [
     endpoint: "POST /payments/checkouts",
   },
   {
+    key: "bills",
+    icon: Zap,
+    title: "Bills & VTU",
+    pitch: "Sell airtime, data, electricity tokens, cable TV and exam PINs from your own app or website.",
+    points: ["Every major network and electricity company", "Meter and smartcard name check before paying", "Safe retries, so nobody is charged twice"],
+    price: `Face value + ${naira(WALLET_PRICES.bill_service_fee)} on electricity and cable`,
+    endpoint: "POST /bills/purchase",
+  },
+  {
+    key: "whatsapp",
+    icon: MessageCircle,
+    title: "WhatsApp Messaging",
+    pitch: "Send order updates, receipts and reminders where your customers already are.",
+    points: ["Connect your own WhatsApp Business number", "Text and approved template messages", "Every message logged in one place"],
+    price: `${naira(WALLET_PRICES.whatsapp_message)} per message, plus Meta's own charges`,
+    endpoint: "POST /whatsapp/messages",
+  },
+  {
     key: "notifications",
     icon: MessageSquare,
-    title: "SMS, Email & OTP",
+    title: "SMS, Voice, Email & OTP",
     pitch: "Login codes, order updates and reminders that reach Nigerian numbers, including DND lines.",
-    points: ["OTP send + verify with expiry and lockout", "Transactional SMS to up to 100 numbers", "Branded email from your business name"],
+    points: ["OTP by SMS, voice call or email, with expiry and lockout", "Transactional SMS to up to 100 numbers", "Branded email from your business name"],
     price: `SMS ${naira(WALLET_PRICES.sms_segment)} · OTP ${naira(WALLET_PRICES.otp_sms)} · email ${naira(WALLET_PRICES.email)}`,
     endpoint: "POST /notifications/otp",
   },
@@ -80,7 +100,7 @@ const FEATURED: Featured[] = [
     icon: ShieldCheck,
     title: "Identity Verification (KYC)",
     pitch: "Know who you're dealing with before you lend, sell or onboard. Match scores, not guesswork.",
-    points: ["NIN, BVN and phone number lookups", "Bank account name check", "CAC business verification"],
+    points: ["NIN, BVN, phone, bank and CAC checks", "Selfie-to-ID face match and ID document checks", "ID checks in other African countries"],
     price: `NIN ${naira(WALLET_PRICES.kyc_nin)} · BVN ${naira(WALLET_PRICES.kyc_bvn)} · CAC ${naira(WALLET_PRICES.kyc_cac)}`,
     endpoint: "POST /identity/nin",
   },
@@ -95,7 +115,7 @@ const FEATURED: Featured[] = [
   },
 ];
 
-const FEATURED_KEYS = new Set<ServiceKey>(["payments", "notifications", "identity", "stock", "forecasting", "barcode", "marketplace"]);
+const FEATURED_KEYS = new Set<ServiceKey>(["payments", "bills", "whatsapp", "notifications", "identity", "stock", "forecasting", "barcode", "marketplace"]);
 
 const FAQS = [
   {
@@ -117,6 +137,14 @@ const FAQS = [
   {
     q: "Is customer identity data safe?",
     a: "We return verification results to you but only store whether a check matched, with the ID number masked. We never keep names, dates of birth or photos from identity lookups.",
+  },
+  {
+    q: "Why do some APIs ask me to connect my own account?",
+    a: "WhatsApp, Maps, Image & Media and Push Notifications run on your own WhatsApp Business, Google Maps, Cloudinary and Firebase accounts, because those companies tie usage to the account holder. You connect once, your details are encrypted, and any charges from those companies go to you. Our small fee per call is on top.",
+  },
+  {
+    q: "What if a bill payment gets stuck?",
+    a: "It shows as pending until the provider gives a final answer. If it fails, your wallet is refunded automatically. Retrying with the same reference never buys twice.",
   },
   {
     q: "What happens if I go over my monthly calls?",
@@ -159,7 +187,7 @@ export default function ApiPlatformPage() {
                 </span>
               </h1>
               <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-text-2">
-                18 business APIs built for Nigeria: payments, SMS, KYC, shipping, inventory and more. Priced in naira, billed through Paystack, and free to test today.
+                {SERVICES.length} business APIs built for Nigeria: payments, bills, SMS, WhatsApp, KYC, AI, inventory and more. Priced in naira, billed through Paystack, and free to test today.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link href="/signup" className="inline-flex h-12 items-center gap-2 rounded-[10px] bg-accent px-6 text-[15px] font-semibold text-white shadow-[var(--shadow)] hover:brightness-[1.06]">
@@ -230,7 +258,7 @@ Authorization: Bearer inv_live_••••
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
             {FEATURED.map(({ key, icon: Icon, title, pitch, points, price, endpoint }) => (
-              <article key={key} className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-sm)]">
+              <article key={key} id={key} className="flex scroll-mt-24 flex-col rounded-2xl border border-border bg-surface p-6 shadow-[var(--shadow-sm)]">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-weak">
                     <Icon size={22} className="text-accent-text" aria-hidden="true" />
@@ -263,7 +291,7 @@ Authorization: Bearer inv_live_••••
           </h2>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((s) => (
-              <div key={s.key} className="flex gap-3 rounded-xl border border-border bg-surface p-4">
+              <div key={s.key} id={s.key} className="flex scroll-mt-24 gap-3 rounded-xl border border-border bg-surface p-4">
                 <span className="text-[20px]" aria-hidden="true">
                   {s.icon}
                 </span>
@@ -273,6 +301,7 @@ Authorization: Bearer inv_live_••••
                     {!isLive(s.key) && <EarlyAccess />}
                   </div>
                   <p className="mt-0.5 text-[13px] text-text-2">{s.tagline}</p>
+                  <p className="mt-1.5 text-[12px] text-muted">{s.billingNote}</p>
                 </div>
               </div>
             ))}
@@ -306,7 +335,7 @@ Authorization: Bearer inv_live_••••
                 <div className="text-[15px] font-bold text-accent-text">With Inventra</div>
                 <ul className="mt-4 flex flex-col gap-3 text-[14.5px]">
                   {[
-                    "One account and one API key for 18 services",
+                    `One account and one API key for ${SERVICES.length} services`,
                     "One naira bill, paid through Paystack",
                     "One consistent API with request logs for every call",
                     "Live usage and wallet balance in your dashboard",
@@ -352,7 +381,7 @@ Authorization: Bearer inv_live_••••
               Simple pricing in naira
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-center text-[16px] text-text-2">
-              A monthly plan covers calls to every API. SMS, identity checks and shipping are pay-as-you-go from a prepaid wallet.
+              A monthly plan covers calls to every API. SMS, bills, identity checks and shipping are pay-as-you-go from a prepaid wallet.
             </p>
             <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {API_PLANS.map((p) => (
@@ -369,7 +398,7 @@ Authorization: Bearer inv_live_••••
                     <li>{p.monthlyCalls.toLocaleString()} API calls a month</li>
                     <li>{p.ratePerMinute.toLocaleString()} requests a minute</li>
                     <li>{p.support} support</li>
-                    <li>All 18 APIs + free sandbox</li>
+                    <li>All {SERVICES.length} APIs + free sandbox</li>
                   </ul>
                   <Link href="/signup" className={`mt-6 flex h-11 items-center justify-center rounded-[10px] text-[14px] font-semibold ${p.highlight ? "bg-accent text-white" : "border border-border hover:bg-hover"}`}>
                     {p.priceMonthly ? `Choose ${p.name}` : "Start free"}

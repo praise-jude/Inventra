@@ -1,6 +1,9 @@
 import "server-only";
-import { ApiError, validationError, type ApiContext, type ServiceModule } from "@/lib/api-platform/types";
-import { maskId, oneOf, pagination, reqStr, str } from "@/lib/api-platform/validate";
+import { ApiError, notFound, validationError, type ApiContext, type ServiceModule } from "@/lib/api-platform/types";
+import { email, isUuid, maskId, num, oneOf, pagination, phone, reqStr, str } from "@/lib/api-platform/validate";
+import { requireConsent } from "@/lib/api-platform/connections";
+import { compareFaces, premblyConfigured, readDocument } from "@/lib/api-platform/providers/prembly";
+import { smileCreds, startEnhancedKyc } from "@/lib/api-platform/providers/smile-id";
 import { WALLET_PRICES, type WalletPriceKey } from "@/lib/api-platform/plans";
 import { dojahCreds, dojahGet } from "@/lib/api-platform/providers/dojah";
 import { paystackKeyFor, resolveAccount } from "@/lib/api-platform/providers/paystack-api";
@@ -64,6 +67,24 @@ async function record(ctx: ApiContext, type: string, idValue: string, status: "v
     .single();
   return { checkId: data?.id ?? null, createdAt: data?.created_at ?? null };
 }
+
+// Photos pass straight through to the provider and are never stored.
+function readImage(body: Record<string, unknown>, field: string) {
+  const image = reqStr(body, field, { min: 100, max: 8_000_000 });
+  return image.replace(/^data:image\/[a-z0-9.+-]+;base64,/i, "");
+}
+
+async function chargedCheck<T>(ctx: ApiContext, price: WalletPriceKey, label: string, call: () => Promise<T>): Promise<{ result: T; cost: number }> {
+  const cost = await ctx.charge(price, 1, label);
+  try {
+    return { result: await call(), cost };
+  } catch (err) {
+    await ctx.refund(cost, `${label} failed — refunded`);
+    throw err;
+  }
+}
+
+const DOC_TYPES = { passport: "PP", drivers_license: "DL", national_id: "ID", residence_permit: "RP", utility_bill: "UB" } as const;
 
 async function lookup(
   ctx: ApiContext,
@@ -270,10 +291,133 @@ export const identityService: ServiceModule = {
       },
     },
     {
+      method: "POST",
+      path: "/face-match",
+      summary: "Compare a selfie with an ID photo",
+      description:
+        "Send two photos as base64. 'consent' must be true: you confirm the person agreed to this check. Photos are not stored. Sandbox: any two images match, unless 'threshold' is above 96.",
+      cost: `₦${WALLET_PRICES.kyc_face}`,
+      body: { selfie: "<base64 image>", idPhoto: "<base64 image>", threshold: 80, consent: true, reference: "user_8812" },
+      async handler(ctx) {
+        const body = await ctx.json();
+        requireConsent(body);
+        const selfie = readImage(body, "selfie");
+        const idPhoto = readImage(body, "idPhoto");
+        const threshold = num(body, "threshold", { min: 50, max: 100 }) ?? 80;
+        const reference = str(body, "reference", { max: 120 });
+        let confidence = 96;
+        let matched = true;
+        let cost = 0;
+        if (!ctx.sandbox) {
+          if (!premblyConfigured()) throw new ApiError(503, "provider_not_configured", "Face matching is not available yet. Contact support.");
+          const check = await chargedCheck(ctx, "kyc_face", "Face match", () => compareFaces(selfie, idPhoto));
+          ({ confidence, matched } = check.result);
+          cost = check.cost;
+        }
+        const status = matched && confidence >= threshold ? "verified" : "mismatch";
+        const saved = await record(ctx, "face", reference ?? "face", status, { confidence, threshold }, cost, reference);
+        return { ...saved, type: "face", status, confidence, threshold, cost, ...(ctx.sandbox ? { sandbox: true } : {}) };
+      },
+    },
+    {
+      method: "POST",
+      path: "/document",
+      summary: "Check an ID document from a photo",
+      description: "Reads a passport, driver's licence, ID card, residence permit or utility bill. 'consent' must be true. The photo and details are not stored. Sandbox: returns a sample document.",
+      cost: `₦${WALLET_PRICES.kyc_document}`,
+      body: { image: "<base64 image>", country: "NG", type: "passport", consent: true, reference: "user_8812" },
+      async handler(ctx) {
+        const body = await ctx.json();
+        requireConsent(body);
+        const image = readImage(body, "image");
+        const country = reqStr(body, "country", { max: 2 }).toUpperCase();
+        if (!/^[A-Z]{2}$/.test(country)) throw validationError("'country' must be a 2-letter country code, e.g. NG.");
+        const type = oneOf(body, "type", Object.keys(DOC_TYPES) as (keyof typeof DOC_TYPES)[]);
+        const reference = str(body, "reference", { max: 120 });
+        let verified = true;
+        let document: Record<string, any> | null = { fullName: "ADAEZE CHIOMA OKAFOR", documentNumber: "A12345678", documentCountry: country, expirationDate: "2030-03-11" };
+        let cost = 0;
+        if (!ctx.sandbox) {
+          if (!premblyConfigured()) throw new ApiError(503, "provider_not_configured", "Document checks are not available yet. Contact support.");
+          const check = await chargedCheck(ctx, "kyc_document", "Document check", () => readDocument({ image, country, type: DOC_TYPES[type] }));
+          ({ verified, document } = check.result);
+          cost = check.cost;
+        }
+        const status = verified ? "verified" : "mismatch";
+        const saved = await record(ctx, "document", String(document?.documentNumber ?? type), status, { documentType: type, country }, cost, reference);
+        return {
+          ...saved,
+          type: "document",
+          status,
+          document: document && { fullName: document.fullName ?? null, documentNumber: document.documentNumber ?? null, country: document.documentCountry ?? country, expiryDate: document.expirationDate ?? null },
+          cost,
+          ...(ctx.sandbox ? { sandbox: true } : {}),
+        };
+      },
+    },
+    {
+      method: "POST",
+      path: "/international",
+      summary: "Verify an ID from another African country",
+      description:
+        "For example Ghana, Kenya or South Africa. Send an email or phone number too. 'consent' must be true. Live checks start as 'pending' and finish within minutes: read the result from GET /identity/checks/{id}. Sandbox: finishes at once, and ID numbers ending in 0 are not found.",
+      cost: `₦${WALLET_PRICES.kyc_international} (refunded if the check can't give a result)`,
+      body: { country: "GH", idType: "PASSPORT", idNumber: "G1234567", firstName: "Kwame", lastName: "Mensah", email: "kwame@example.com", consent: true, reference: "user_8812" },
+      async handler(ctx) {
+        const body = await ctx.json();
+        requireConsent(body);
+        const country = reqStr(body, "country", { max: 2 }).toUpperCase();
+        if (!/^[A-Z]{2}$/.test(country)) throw validationError("'country' must be a 2-letter country code, e.g. GH.");
+        const idType = reqStr(body, "idType", { max: 40 }).toUpperCase();
+        const idNumber = reqStr(body, "idNumber", { max: 40 });
+        const firstName = reqStr(body, "firstName", { max: 80 });
+        const lastName = reqStr(body, "lastName", { max: 80 });
+        const contactEmail = email(body, "email");
+        const contactPhone = phone(body, "phone");
+        if (!contactEmail && !contactPhone) throw validationError("Send 'email' or 'phone'.");
+        const reference = str(body, "reference", { max: 120 });
+        const creds = smileCreds(ctx.environment);
+        if (!creds) {
+          if (!ctx.sandbox) throw new ApiError(503, "provider_not_configured", "International ID checks are not available yet. Contact support.");
+          const status = idNumber.endsWith("0") ? "not_found" : "verified";
+          const saved = await record(ctx, "international", idNumber, status, { country, idType }, 0, reference);
+          return { ...saved, type: "international", status, country, idType, cost: 0, sandbox: true };
+        }
+        const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.royalinventra.com.ng";
+        const { result, cost } = await chargedCheck(ctx, "kyc_international", "International ID check", () =>
+          startEnhancedKyc(creds, { country, idType, idNumber, firstName, lastName, email: contactEmail, phone: contactPhone ? `+${contactPhone}` : undefined, callbackUrl: `${siteUrl}/api/webhooks/smile-id`, privacyUrl: `${siteUrl}/privacy` }),
+        );
+        const { data, error } = await ctx.admin
+          .from("kyc_checks")
+          .insert({ org_id: ctx.orgId, environment: ctx.environment, check_type: "international", id_masked: maskId(idNumber, 3), status: "pending", match: { country, idType }, cost, reference: reference ?? null, provider_job_id: result.jobId })
+          .select("id, created_at")
+          .single();
+        if (error) throw error;
+        return { checkId: data.id, createdAt: data.created_at, type: "international", status: "pending", country, idType, cost };
+      },
+    },
+    {
+      method: "GET",
+      path: "/checks/:id",
+      summary: "Get a verification check",
+      async handler(ctx) {
+        if (!isUuid(ctx.params.id)) throw notFound("Check");
+        const { data } = await ctx.admin
+          .from("kyc_checks")
+          .select("id, check_type, id_masked, status, match, cost, reference, created_at")
+          .eq("org_id", ctx.orgId)
+          .eq("environment", ctx.environment)
+          .eq("id", ctx.params.id)
+          .maybeSingle();
+        if (!data) throw notFound("Check");
+        return { id: data.id, type: data.check_type, idNumber: data.id_masked, status: data.status, match: data.match, cost: Number(data.cost), reference: data.reference, createdAt: data.created_at };
+      },
+    },
+    {
       method: "GET",
       path: "/checks",
       summary: "List past verification checks",
-      query: { type: "nin | bvn | phone | bank_account | cac", status: "verified | mismatch | not_found", limit: "1–100", offset: "0+" },
+      query: { type: "nin | bvn | phone | bank_account | cac | face | document | international", status: "pending | verified | mismatch | not_found | error", limit: "1–100", offset: "0+" },
       async handler(ctx) {
         const { limit, offset } = pagination(ctx.query);
         let q = ctx.admin
