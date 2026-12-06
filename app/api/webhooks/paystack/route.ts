@@ -5,6 +5,7 @@ import { planByKey } from "@/lib/billing-plans";
 import { sendPremiumActivatedEmail, sendSubscriptionCancelledEmail, sendPaymentMethodUpdatedEmail } from "@/lib/email";
 import { addInterval, recordSuccessfulCharge, recordFailedCharge, resolveOrgIdFromWebhookData } from "@/lib/billing-engine";
 import { handleApiPlatformWebhook } from "@/lib/api-platform/billing";
+import { recordIncomingTransfer } from "@/lib/transfers";
 
 // Paystack signs every webhook with HMAC-SHA512 of the raw body — this is
 // the only thing that authorizes a state change here. Client-side payment
@@ -86,6 +87,13 @@ export async function POST(req: NextRequest) {
 }
 
 async function handleChargeSuccess(admin: ReturnType<typeof createAdminClient>, data: Record<string, any>) {
+  // A customer's bank transfer into a shop's dedicated account number. Must
+  // come first: it is never a subscription payment.
+  if (data.channel === "dedicated_nuban") {
+    await recordIncomingTransfer(admin, data);
+    return;
+  }
+
   // API Platform payments (plans, wallet top-ups, merchant collections) must
   // never reach the subscription branches below — resolveOrgIdFromWebhookData
   // would book them as Inventra app renewals.

@@ -105,3 +105,44 @@ export async function lookupCardBin(bin: string): Promise<{ brand: string; count
   const data = await call<{ brand: string; country_code: string; card_type: string; bank: string }>(key, `/decision/bin/${encodeURIComponent(bin.slice(0, 6))}`);
   return { brand: data.brand?.toLowerCase(), countryCode: data.country_code, cardType: data.card_type?.toLowerCase(), bank: data.bank };
 }
+
+// ---------------------------------------------------------------------------
+// Dedicated virtual accounts (automatic transfer confirmation for shops).
+// Paystack must have Dedicated Virtual Accounts enabled on the integration;
+// until then these calls fail with Paystack's own message.
+// ---------------------------------------------------------------------------
+
+export async function upsertDvaCustomer(
+  key: string,
+  input: { email: string; firstName: string; lastName: string; phone: string; metadata: Record<string, unknown> },
+): Promise<{ customer_code: string }> {
+  const created = await call<{ customer_code: string }>(key, "/customer", {
+    method: "POST",
+    body: JSON.stringify({ email: input.email, first_name: input.firstName, last_name: input.lastName, phone: input.phone, metadata: input.metadata }),
+  });
+  // An existing customer is returned unchanged, so make sure the names and
+  // phone (both required for a Nigerian dedicated account) are on it.
+  await call(key, `/customer/${encodeURIComponent(created.customer_code)}`, {
+    method: "PUT",
+    body: JSON.stringify({ first_name: input.firstName, last_name: input.lastName, phone: input.phone }),
+  });
+  return created;
+}
+
+export interface DedicatedAccount {
+  id: number;
+  account_name: string;
+  account_number: string;
+  bank: { name: string; slug: string };
+}
+
+export async function createDedicatedAccount(key: string, input: { customerCode: string; subaccount: string }): Promise<DedicatedAccount> {
+  return call<DedicatedAccount>(key, "/dedicated_account", {
+    method: "POST",
+    body: JSON.stringify({
+      customer: input.customerCode,
+      preferred_bank: process.env.PAYSTACK_DVA_BANK || "wema-bank",
+      subaccount: input.subaccount,
+    }),
+  });
+}

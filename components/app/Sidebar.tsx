@@ -35,6 +35,7 @@ const NAV = [
   { href: "/notifications", label: "Notifications", icon: "🔔" },
   { href: "/billing", label: "Billing", icon: "💳", adminOnly: true },
   { href: "/online-shop", label: "Online Shop", icon: "🛍️", adminOnly: true },
+  { href: "/transfers", label: "Bank Transfers", icon: "🏦", adminOnly: true },
   { href: "/developers", label: "Developers", icon: "🧩", adminOnly: true },
   { href: "/settings", label: "Settings", icon: "⚙️", adminOnly: true },
 ];
