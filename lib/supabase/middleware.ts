@@ -41,6 +41,7 @@ const APP_SECTIONS = new Set([
 ]);
 
 const ONBOARDING_ROUTE = "/onboarding/complete";
+const ONBOARDED_COOKIE = "inv_onboarded";
 // Platform-admin dashboard (requirePlatformAdmin() in lib/queries/session.ts
 // does the real, server-side authorization check) — exempt from org-scoped
 // onboarding gating entirely, since it's cross-org.
@@ -91,14 +92,18 @@ export async function updateSession(request: NextRequest) {
   // lib/queries/session.ts) which IS covered by those error boundaries,
   // so on a transient failure here it's safer to fail open (let the
   // request through) than to crash every protected route uniformly.
-  let user = null;
+  //
+  // getClaims() checks the session token's signature locally (the signing
+  // keys are cached in memory) and refreshes an expired token, instead of
+  // asking Supabase's auth server on every navigation like getUser() did.
+  // The database is in Ireland and the web server is not, so that was a
+  // ~150ms round trip on every page.
+  let user: { id: string } | null = null;
   try {
-    const {
-      data: { user: fetchedUser },
-    } = await supabase.auth.getUser();
-    user = fetchedUser;
+    const { data } = await supabase.auth.getClaims();
+    user = data?.claims?.sub ? { id: data.claims.sub } : null;
   } catch (err) {
-    console.error("[Inventra middleware] auth.getUser() failed:", err);
+    console.error("[Inventra middleware] auth.getClaims() failed:", err);
     return supabaseResponse;
   }
 
@@ -132,7 +137,12 @@ export async function updateSession(request: NextRequest) {
   // waste case — an MFA step-up redirect firing right after — still
   // requested the gate concurrently for nothing, but that's rare enough
   // to accept for cutting a full round trip off the common path.
-  const needsGate = !isAuthRoute && !path.startsWith(ADMIN_ROUTE);
+  // Once a user has finished onboarding it never comes back, so remember
+  // that in a cookie (tied to the user id) and skip the gate round trip on
+  // later navigations. Forging it only skips the user's own onboarding
+  // reminder; it grants no access.
+  const onboardedCookie = request.cookies.get(ONBOARDED_COOKIE)?.value === user.id;
+  const needsGate = !isAuthRoute && !path.startsWith(ADMIN_ROUTE) && !(onboardedCookie && path !== ONBOARDING_ROUTE);
   const [aalResult, gateResult] = await Promise.all([
     supabase.auth.mfa.getAuthenticatorAssuranceLevel().catch((err) => {
       console.error("[Inventra middleware] mfa.getAuthenticatorAssuranceLevel() failed:", err);
@@ -191,7 +201,13 @@ export async function updateSession(request: NextRequest) {
       url.pathname = ONBOARDING_ROUTE;
       return NextResponse.redirect(url);
     }
-    if (!needsOnboarding && path === ONBOARDING_ROUTE) {
+    if (gate && !needsOnboarding && !onboardedCookie) {
+      supabaseResponse.cookies.set(ONBOARDED_COOKIE, user.id, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    }
+    if (needsOnboarding && onboardedCookie) {
+      supabaseResponse.cookies.delete(ONBOARDED_COOKIE);
+    }
+    if (gate && !needsOnboarding && path === ONBOARDING_ROUTE) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);

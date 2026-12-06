@@ -10,9 +10,10 @@ import { ADMIN_ROLES, MANAGER_ROLES } from "@/lib/roles";
 // trip per request instead of two.
 export const requireProfile = cache(async (): Promise<{ profile: Profile; org: Organization }> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Local signature check of the session token (no auth-server round trip);
+  // suspension/rejection are still read fresh from the profile row below.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub } : null;
   if (!user) redirect("/login");
 
   // Single embedded select instead of two sequential round trips — same
