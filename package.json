@@ -10,7 +10,8 @@
     "seed": "tsx scripts/seed.ts",
     "gcs:health": "tsx scripts/gcs-health-check.ts",
     "test:api-platform": "tsx --conditions react-server scripts/api-platform-selftest.mts",
-    "test:admob-ssv": "tsx --conditions react-server scripts/admob-ssv-selftest.mts"
+    "test:admob-ssv": "tsx --conditions react-server scripts/admob-ssv-selftest.mts",
+    "test:debt-reminders": "tsx --conditions react-server scripts/debt-reminders-selftest.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",

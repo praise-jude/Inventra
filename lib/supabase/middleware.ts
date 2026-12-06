@@ -17,6 +17,8 @@ const AUTH_ROUTES = [
   // Public customer-facing shops and email unsubscribe links.
   "/shop",
   "/unsubscribe",
+  // Debt payment links sent to customers who owe a business.
+  "/pay/",
   // Must stay reachable regardless of auth/onboarding/subscription state —
   // Google Play requires the account-deletion link to work for logged-out
   // visitors and blocked/unpaid accounts alike, not just fully onboarded ones.

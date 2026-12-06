@@ -306,3 +306,11 @@ export async function sendAccountDeletionAckEmail(input: { to: string }): Promis
     ),
   });
 }
+
+// Owner's daily report and instant alerts. Lines are plain text (they carry
+// staff and customer names), escaped here.
+export async function sendOwnerEmail(input: { to: string; subject: string; title: string; lines: string[]; footer?: string }): Promise<void> {
+  const body = input.lines.map((l) => (l === "" ? "<br>" : `<p style="margin:4px 0;font-size:14.5px;color:#222">${escapeHtml(l)}</p>`)).join("");
+  const footer = input.footer ? `<p style="margin-top:20px;font-size:12.5px;color:#777">${escapeHtml(input.footer)}</p>` : "";
+  await sendEmail({ to: input.to, subject: input.subject, html: wrap(escapeHtml(input.title), body + footer) });
+}

@@ -5,6 +5,7 @@ import { planByKey } from "@/lib/billing-plans";
 import { sendPremiumActivatedEmail, sendSubscriptionCancelledEmail, sendPaymentMethodUpdatedEmail } from "@/lib/email";
 import { addInterval, recordSuccessfulCharge, recordFailedCharge, resolveOrgIdFromWebhookData } from "@/lib/billing-engine";
 import { handleApiPlatformWebhook } from "@/lib/api-platform/billing";
+import { applyDebtPayment, DEBT_PAYMENT_PURPOSE } from "@/lib/debt-reminders";
 
 // Paystack signs every webhook with HMAC-SHA512 of the raw body — this is
 // the only thing that authorizes a state change here. Client-side payment
@@ -86,6 +87,12 @@ export async function POST(req: NextRequest) {
 }
 
 async function handleChargeSuccess(admin: ReturnType<typeof createAdminClient>, data: Record<string, any>) {
+  // A customer paying what they owe a shop (payment link in a reminder).
+  if (data.metadata?.purpose === DEBT_PAYMENT_PURPOSE) {
+    await applyDebtPayment(admin, String(data.reference), Number(data.amount));
+    return;
+  }
+
   // API Platform payments (plans, wallet top-ups, merchant collections) must
   // never reach the subscription branches below — resolveOrgIdFromWebhookData
   // would book them as Inventra app renewals.
