@@ -8,6 +8,7 @@ import { deleteCategory } from "@/lib/actions/categories";
 import type { CategoryRow } from "@/lib/queries/categories";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { errorMessage } from "@/lib/user-error";
 
 const CategoryModal = dynamic(() => import("@/components/categories/CategoryModal").then((m) => m.CategoryModal));
 
@@ -34,7 +35,7 @@ export function CategoriesClient({ categories, canManage }: { categories: Catego
         flash("Category deleted");
         router.refresh();
       } catch (err) {
-        flash(err instanceof Error ? err.message : "Could not delete the category.");
+        flash(errorMessage(err, "Could not delete the category."));
       } finally {
         setBusyId(null);
       }

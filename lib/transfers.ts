@@ -1,5 +1,6 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
+import { userError } from "@/lib/user-error";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -124,7 +125,7 @@ export async function recordIncomingTransfer(admin: Admin, data: Record<string, 
     .single();
   if (error) {
     if (error.code === "23505") return; // Paystack redelivered it
-    throw new Error(`incoming_transfers insert failed: ${error.message}`);
+    throw userError(`incoming_transfers insert failed: ${error.message}`);
   }
   await matchTransferToWait(admin, { id: row.id, org_id: row.org_id, amount: Number(row.amount) });
 }

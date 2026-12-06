@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/actions/audit";
 import { canUseApprovalWorkflows, UpgradeRequiredError } from "@/lib/entitlements";
+import { userError } from "@/lib/user-error";
 
 // Settings mutations are Admin-tier only. `organizations_update` RLS already
 // enforces this at the database layer, but checking here first gives a clear
@@ -13,15 +14,15 @@ async function requireAdminOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin"].includes(profile.role)) {
-    throw new Error("Only an owner or admin can update settings.");
+    throw userError("Only an owner or admin can update settings.");
   }
   return {
     supabase,

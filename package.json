@@ -13,7 +13,8 @@
     "test:admob-ssv": "tsx --conditions react-server scripts/admob-ssv-selftest.mts",
     "test:owner-reports": "tsx --conditions react-server scripts/owner-reports-selftest.mts",
     "test:debt-reminders": "tsx --conditions react-server scripts/debt-reminders-selftest.mts",
-    "test:reorder": "tsx --conditions react-server scripts/reorder-selftest.mts"
+    "test:reorder": "tsx --conditions react-server scripts/reorder-selftest.mts",
+    "test:user-error": "tsx scripts/user-error-selftest.mts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.134.0",

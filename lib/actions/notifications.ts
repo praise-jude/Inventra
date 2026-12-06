@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { MANAGER_ROLES } from "@/lib/roles";
 import { createNotification } from "@/lib/notifications-service";
+import { userError } from "@/lib/user-error";
 
 export interface NotificationRow {
   id: string;
@@ -24,7 +25,7 @@ export async function getNotifications(): Promise<NotificationRow[]> {
     .limit(100);
   if (error) {
     console.error("[Inventra] getNotifications failed:", error);
-    throw new Error("Could not load notifications.");
+    throw userError("Could not load notifications.");
   }
   return (data ?? []).map((n) => ({
     id: n.id,

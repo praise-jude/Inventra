@@ -14,6 +14,7 @@ const DebtorDetailSlideOver = dynamic(() =>
   import("@/components/debtors/DebtorDetailSlideOver").then((m) => m.DebtorDetailSlideOver),
 );
 import type { DebtorsOverview, DebtorRow, DebtorDetail } from "@/lib/queries/debtors";
+import { errorMessage } from "@/lib/user-error";
 
 const STATUS_STYLE: Record<string, { color: string; background: string }> = {
   pending: { color: "var(--sky)", background: "var(--sky-weak)" },
@@ -87,7 +88,7 @@ export function DebtorsClient({
         flash("Status updated");
         router.refresh();
       } catch (err) {
-        flash(err instanceof Error ? err.message : "Could not update the status.");
+        flash(errorMessage(err, "Could not update the status."));
       } finally {
         setStatusBusyId(null);
       }
@@ -117,7 +118,7 @@ export function DebtorsClient({
         flash("Debtor deleted");
         router.refresh();
       } catch (err) {
-        flash(err instanceof Error ? err.message : "Could not delete the debtor.");
+        flash(errorMessage(err, "Could not delete the debtor."));
       } finally {
         setBusyId(null);
       }

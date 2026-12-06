@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { DebtorStatus } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 // Nothing in the DB flips a debtor to 'overdue' when its due_date passes —
 // derive it at read time so the KPI and badges stay honest without a cron.
@@ -58,11 +59,11 @@ export async function getDebtorsOverview(
   ]);
   if (totalsError) {
     console.error("[Inventra] getDebtorsOverview (totals) failed:", totalsError);
-    throw new Error("Could not load debtors.");
+    throw userError("Could not load debtors.");
   }
   if (payError) {
     console.error("[Inventra] getDebtorsOverview (payments) failed:", payError);
-    throw new Error("Could not load debtors.");
+    throw userError("Could not load debtors.");
   }
   const withStatus = (allForTotals ?? []).map((d) => ({ ...d, status: effectiveStatus(d.status, d.due_date) }));
   const totalOutstanding = withStatus.filter((d) => d.status !== "cancelled").reduce((s, d) => s + Number(d.amount_owed), 0);
@@ -89,7 +90,7 @@ export async function getDebtorsOverview(
   const { data, error, count } = await query.range(from, to);
   if (error) {
     console.error("[Inventra] getDebtorsOverview (page) failed:", error);
-    throw new Error("Could not load debtors.");
+    throw userError("Could not load debtors.");
   }
 
   return {
@@ -139,7 +140,7 @@ export async function getDebtorDetail(id: string): Promise<DebtorDetail | null> 
     .order("paid_at", { ascending: false });
   if (payError) {
     console.error("[Inventra] getDebtorDetail (payments) failed:", payError);
-    throw new Error("Could not load this debtor's payment history.");
+    throw userError("Could not load this debtor's payment history.");
   }
 
   return {

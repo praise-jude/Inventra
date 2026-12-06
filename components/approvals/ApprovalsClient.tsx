@@ -8,6 +8,7 @@ import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { decideApprovalRequest, type PendingApprovalRow } from "@/lib/actions/approvals";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const ENTITY_ICON: Record<string, string> = { discount: "🏷️", void_sale: "🗑️", price_change: "💲" };
 const ENTITY_LABEL: Record<string, string> = { discount: "Discount", void_sale: "Void sale", price_change: "Price change" };
@@ -74,7 +75,7 @@ export function ApprovalsClient({ initialRequests }: { initialRequests: PendingA
       setHiddenIds((prev) => new Set(prev).add(id));
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not approve this request.");
+      flash(errorMessage(err, "Could not approve this request."));
     } finally {
       setBusyId(null);
     }
@@ -89,7 +90,7 @@ export function ApprovalsClient({ initialRequests }: { initialRequests: PendingA
       setHiddenIds((prev) => new Set(prev).add(id));
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not reject this request.");
+      flash(errorMessage(err, "Could not reject this request."));
     } finally {
       setBusyId(null);
     }

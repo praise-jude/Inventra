@@ -7,6 +7,7 @@ import { generateAndStoreRecoveryCodes, disableMfaWithPassword } from "@/lib/act
 import { useToast } from "@/components/app/ToastProvider";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 type View = "status" | "enroll-qr" | "enroll-verify" | "recovery-codes" | "disable";
 
@@ -45,7 +46,7 @@ export function SecurityClient({ mfaEnabled: initialEnabled, recoveryCodeCount: 
       setManualSecret(data.totp.secret);
       setView("enroll-qr");
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not start setup.");
+      flash(errorMessage(err, "Could not start setup."));
     } finally {
       setBusy(false);
     }
@@ -81,7 +82,7 @@ export function SecurityClient({ mfaEnabled: initialEnabled, recoveryCodeCount: 
       setMfaEnabled(true);
       setView("recovery-codes");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid code. Please try again.");
+      setError(errorMessage(err, "Invalid code. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -124,7 +125,7 @@ export function SecurityClient({ mfaEnabled: initialEnabled, recoveryCodeCount: 
       flash("Two-factor authentication is now off.");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not disable two-factor authentication.");
+      setError(errorMessage(err, "Could not disable two-factor authentication."));
     } finally {
       setBusy(false);
     }

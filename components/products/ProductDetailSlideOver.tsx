@@ -11,6 +11,7 @@ import { notifyDataChanged } from "@/lib/client-events";
 import type { ProductDetail } from "@/lib/queries/products";
 import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { useEntitlementsContext } from "@/components/billing/EntitlementsProvider";
+import { errorMessage } from "@/lib/user-error";
 
 const EditProductModal = dynamic(() => import("@/components/products/EditProductModal").then((m) => m.EditProductModal));
 const BarcodePreview = dynamic(() => import("@/components/products/BarcodePreview").then((m) => m.BarcodePreview));
@@ -85,7 +86,7 @@ export function ProductDetailSlideOver({
       flash("Product deleted");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete the product.");
+      flash(errorMessage(err, "Could not delete the product."));
     } finally {
       setBusy(false);
     }
@@ -99,7 +100,7 @@ export function ProductDetailSlideOver({
       flash(product.isActive ? "Product deactivated" : "Product activated");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not update the product's status.");
+      flash(errorMessage(err, "Could not update the product's status."));
     } finally {
       setBusy(false);
     }
@@ -146,7 +147,7 @@ export function ProductDetailSlideOver({
       router.refresh();
       notifyDataChanged();
     } catch (err) {
-      setAdjustError(err instanceof Error ? err.message : "Could not adjust stock.");
+      setAdjustError(errorMessage(err, "Could not adjust stock."));
     } finally {
       setAdjustSaving(false);
     }

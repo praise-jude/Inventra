@@ -7,6 +7,7 @@ import { createSupplier, updateSupplier } from "@/lib/actions/suppliers";
 import type { SupplierRow } from "@/lib/queries/suppliers";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 export function SupplierModal({ supplier, onClose }: { supplier?: SupplierRow; onClose: () => void }) {
   const router = useRouter();
@@ -41,7 +42,7 @@ export function SupplierModal({ supplier, onClose }: { supplier?: SupplierRow; o
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the supplier.");
+      setError(errorMessage(err, "Could not save the supplier."));
     } finally {
       setSaving(false);
     }

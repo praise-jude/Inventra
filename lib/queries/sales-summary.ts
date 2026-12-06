@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { PaymentMethod } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface DailySalesSummaryRow {
   day: string;
@@ -20,7 +21,7 @@ export async function getDailySalesSummary(from: string, to: string): Promise<Da
   const { data, error } = await supabase.rpc("get_daily_sales_summary", { p_from: from, p_to: to });
   if (error) {
     console.error("[Inventra] getDailySalesSummary failed:", error);
-    throw new Error("Could not load the sales summary.");
+    throw userError("Could not load the sales summary.");
   }
   return ((data ?? []) as { day: string; total_sales: number; sales_count: number; items_sold: number }[]).map((r) => ({
     day: r.day,
@@ -64,7 +65,7 @@ export async function getSalesForDay(day: string): Promise<DaySaleRow[]> {
     .limit(200);
   if (error) {
     console.error("[Inventra] getSalesForDay (sales) failed:", error);
-    throw new Error("Could not load sales for this day.");
+    throw userError("Could not load sales for this day.");
   }
 
   const saleIds = (sales ?? []).map((s) => s.id);
@@ -73,7 +74,7 @@ export async function getSalesForDay(day: string): Promise<DaySaleRow[]> {
   const { data: payments, error: payError } = await supabase.from("sale_payments").select("sale_id, method").in("sale_id", saleIds);
   if (payError) {
     console.error("[Inventra] getSalesForDay (payments) failed:", payError);
-    throw new Error("Could not load sales for this day.");
+    throw userError("Could not load sales for this day.");
   }
 
   const methodsBySale = new Map<string, PaymentMethod[]>();

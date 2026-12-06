@@ -7,6 +7,7 @@ import { generateApiKey, type ApiKeyRow } from "@/lib/api-keys-service";
 import { ALL_API_SCOPES, type ApiScope } from "@/lib/api-auth";
 import { isLegacyScope } from "@/lib/api-scopes";
 import { canUseApi, UpgradeRequiredError } from "@/lib/entitlements";
+import { userError } from "@/lib/user-error";
 
 // API keys are Admin-tier only to manage — api_keys_write_admin RLS
 // already enforces this, but checking here first gives a clear error
@@ -16,15 +17,15 @@ async function requireAdminOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin"].includes(profile.role)) {
-    throw new Error("Only an owner or admin can manage API keys.");
+    throw userError("Only an owner or admin can manage API keys.");
   }
   return {
     supabase,
@@ -42,7 +43,7 @@ export async function listApiKeys(): Promise<ApiKeyRow[]> {
     .select("id, name, key_prefix, scopes, environment, created_at, last_used_at, revoked_at")
     .eq("org_id", orgId)
     .order("created_at", { ascending: false });
-  if (error) throw new Error("Could not load API keys.");
+  if (error) throw userError("Could not load API keys.");
   return (data ?? []).map((k) => ({
     id: k.id,
     name: k.name,
@@ -62,14 +63,14 @@ export async function createApiKey(
 ): Promise<{ id: string; rawKey: string }> {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
   const trimmedName = name.trim();
-  if (!trimmedName) throw new Error("Give this key a name so you can identify it later.");
+  if (!trimmedName) throw userError("Give this key a name so you can identify it later.");
   const validScopes = scopes.filter((s) => ALL_API_SCOPES.includes(s));
-  if (validScopes.length === 0) throw new Error("Select at least one scope.");
+  if (validScopes.length === 0) throw userError("Select at least one scope.");
   // Core-data scopes stay a Premium feature and live-only (those endpoints
   // have no sandbox). API Platform scopes are open to every org — usage is
   // governed by the API plan and wallet instead.
   const legacy = validScopes.filter(isLegacyScope);
-  if (legacy.length && environment === "test") throw new Error("Sandbox keys can only use API Platform scopes, not core data scopes.");
+  if (legacy.length && environment === "test") throw userError("Sandbox keys can only use API Platform scopes, not core data scopes.");
   if (legacy.length && !(await canUseApi())) throw new UpgradeRequiredError("Core data API scopes require a Premium subscription.");
 
   const generated = generateApiKey(environment);
@@ -88,7 +89,7 @@ export async function createApiKey(
     .single();
   if (error) {
     console.error("[Inventra] createApiKey failed:", error);
-    throw new Error("Could not create the API key.");
+    throw userError("Could not create the API key.");
   }
   revalidatePath("/developers/keys");
 
@@ -116,7 +117,7 @@ export async function revokeApiKey(id: string): Promise<void> {
     .update({ revoked_at: new Date().toISOString(), revoked_by: userId })
     .eq("id", id)
     .eq("org_id", orgId);
-  if (error) throw new Error("Could not revoke this API key.");
+  if (error) throw userError("Could not revoke this API key.");
   revalidatePath("/developers/keys");
 
   await logAudit({

@@ -7,6 +7,7 @@ import type { SupportSettings } from "@/lib/queries/support-settings";
 import { useToast } from "@/components/app/ToastProvider";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 function Toggle({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
   return (
@@ -58,7 +59,7 @@ export function SupportSettingsClient({ settings }: { settings: SupportSettings 
       await updateSupportSettings(form);
       flash("Support settings saved");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save settings.");
+      setError(errorMessage(err, "Could not save settings."));
     } finally {
       setSaving(false);
     }

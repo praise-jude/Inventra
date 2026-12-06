@@ -10,6 +10,7 @@ import { notifyPendingApproval } from "@/lib/actions/notifications";
 import { PASSWORD_RULES, passwordStrength } from "@/lib/validation/auth";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 // Restored for Branch Staff (lib/branch-staff-service.ts) — the invite
 // trigger/status-transition machinery this depends on
@@ -91,7 +92,7 @@ function AcceptInviteForm() {
       await acceptInviteTerms();
       void notifyPendingApproval();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not finish activating your account. Please try signing in — if that fails, ask your branch manager to resend your invite.");
+      setError(errorMessage(err, "Could not finish activating your account. Please try signing in — if that fails, ask your branch manager to resend your invite."));
       setLoading(false);
       return;
     }

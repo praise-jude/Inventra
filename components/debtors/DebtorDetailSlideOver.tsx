@@ -9,6 +9,7 @@ import type { DebtorDetail } from "@/lib/queries/debtors";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
 import { DebtReminderBox } from "@/components/debtors/DebtReminderBox";
+import { errorMessage } from "@/lib/user-error";
 
 const STATUS_STYLE: Record<string, { color: string; background: string }> = {
   pending: { color: "var(--sky)", background: "var(--sky-weak)" },
@@ -49,7 +50,7 @@ export function DebtorDetailSlideOver({ debtor, onClose }: { debtor: DebtorDetai
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record the payment.");
+      setError(errorMessage(err, "Could not record the payment."));
     } finally {
       setSaving(false);
     }

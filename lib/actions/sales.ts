@@ -10,6 +10,7 @@ import { canCreateSale, canEditSale, canVoidSale, UpgradeRequiredError } from "@
 import { createApprovalRequest, getApprovalSettings } from "@/lib/approval-service";
 import { checkAndSendStockAlerts } from "@/lib/slack-service";
 import { getSaleDetail, type SaleDetail } from "@/lib/queries/sales";
+import { userError } from "@/lib/user-error";
 
 interface SalesCtx {
   supabase: SupabaseClient;
@@ -24,14 +25,14 @@ async function requireSalesOrgId(): Promise<SalesCtx> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
-  if (profile.role === "warehouse") throw new Error("Warehouse accounts can't record sales.");
+  if (!profile) throw userError("No profile");
+  if (profile.role === "warehouse") throw userError("Warehouse accounts can't record sales.");
   return {
     supabase,
     orgId: profile.org_id as string,
@@ -69,10 +70,10 @@ interface ComputedSale {
 }
 
 async function computeSale(supabase: SupabaseClient, orgId: string, input: RecordSaleInput): Promise<ComputedSale> {
-  if (input.items.length === 0) throw new Error("Add at least one product to the sale.");
+  if (input.items.length === 0) throw userError("Add at least one product to the sale.");
   for (const item of input.items) {
-    if (item.qty <= 0) throw new Error("Quantity must be greater than zero.");
-    if (item.discountPct < 0 || item.discountPct > 100) throw new Error("Discount must be between 0 and 100%.");
+    if (item.qty <= 0) throw userError("Quantity must be greater than zero.");
+    if (item.discountPct < 0 || item.discountPct > 100) throw userError("Discount must be between 0 and 100%.");
   }
 
   const productIds = input.items.map((i) => i.productId);
@@ -80,8 +81,8 @@ async function computeSale(supabase: SupabaseClient, orgId: string, input: Recor
     supabase.from("products").select("id, name, sell_price, qty_on_hand, warehouse_id, is_active").in("id", productIds),
     supabase.from("organizations").select("tax_rate").eq("id", orgId).single(),
   ]);
-  if (prodError || !products) throw new Error("Could not load the selected products.");
-  if (orgError || !org) throw new Error("Could not load tax settings.");
+  if (prodError || !products) throw userError("Could not load the selected products.");
+  if (orgError || !org) throw userError("Could not load tax settings.");
 
   const productById = new Map(products.map((p) => [p.id, p]));
 
@@ -92,10 +93,10 @@ async function computeSale(supabase: SupabaseClient, orgId: string, input: Recor
 
   for (const item of input.items) {
     const product = productById.get(item.productId);
-    if (!product) throw new Error("One of the selected products no longer exists.");
-    if (!product.is_active) throw new Error(`"${product.name}" is inactive and can't be sold — reactivate it first.`);
+    if (!product) throw userError("One of the selected products no longer exists.");
+    if (!product.is_active) throw userError(`"${product.name}" is inactive and can't be sold — reactivate it first.`);
     if (item.qty > product.qty_on_hand) {
-      throw new Error(`Only ${product.qty_on_hand} of "${product.name}" in stock.`);
+      throw userError(`Only ${product.qty_on_hand} of "${product.name}" in stock.`);
     }
     maxDiscountPct = Math.max(maxDiscountPct, item.discountPct);
     const lineSubtotal = Number(product.sell_price) * item.qty;
@@ -114,7 +115,7 @@ async function computeSale(supabase: SupabaseClient, orgId: string, input: Recor
   const taxableAmount = subtotal - discountAmount;
   const taxAmount = taxableAmount * (Number(org.tax_rate) / 100);
   const total = taxableAmount + taxAmount;
-  if (total <= 0) throw new Error("Sale total must be greater than zero.");
+  if (total <= 0) throw userError("Sale total must be greater than zero.");
 
   return { subtotal, discountAmount, taxAmount, total, maxDiscountPct, lines };
 }
@@ -148,7 +149,7 @@ export async function performRecordSale(
     .single();
   if (saleError || !sale) {
     logError({ feature: "Sales", action: "recordSale" }, "sales insert failed", saleError);
-    throw new Error("Could not record the sale.");
+    throw userError("Could not record the sale.");
   }
 
   // Neither depends on the other's result, both only need sale.id — was
@@ -170,11 +171,11 @@ export async function performRecordSale(
   ]);
   if (payError) {
     logError({ feature: "Sales", action: "recordSale" }, "payment insert failed", payError);
-    throw new Error("Could not record the sale's payment.");
+    throw userError("Could not record the sale's payment.");
   }
   if (movementError) {
     logError({ feature: "Sales", action: "recordSale" }, "stock_movements insert failed", movementError);
-    throw new Error("Could not update stock for this sale.");
+    throw userError("Could not update stock for this sale.");
   }
 
   // Fire-and-forget — a Slack outage must never block recording the sale.
@@ -272,9 +273,9 @@ export async function updateSale(id: string, input: UpdateSaleInput) {
     .maybeSingle();
   if (saleError) {
     logError({ feature: "Sales", action: "updateSale" }, "sales update failed", saleError);
-    throw new Error("Could not update the sale.");
+    throw userError("Could not update the sale.");
   }
-  if (!updated) throw new Error("Sale not found, or you don't have permission to edit it.");
+  if (!updated) throw userError("Sale not found, or you don't have permission to edit it.");
 
   if (input.paymentMethod) {
     const { data: payments, error: payFetchError } = await supabase
@@ -283,7 +284,7 @@ export async function updateSale(id: string, input: UpdateSaleInput) {
       .eq("sale_id", id);
     if (payFetchError) {
       logError({ feature: "Sales", action: "updateSale" }, "payments fetch failed", payFetchError);
-      throw new Error("Could not update the sale's payment method.");
+      throw userError("Could not update the sale's payment method.");
     }
     if ((payments ?? []).length === 1) {
       const { error: payError } = await supabase
@@ -292,7 +293,7 @@ export async function updateSale(id: string, input: UpdateSaleInput) {
         .eq("id", payments![0].id);
       if (payError) {
         logError({ feature: "Sales", action: "updateSale" }, "payments update failed", payError);
-        throw new Error("Could not update the sale's payment method.");
+        throw userError("Could not update the sale's payment method.");
       }
     }
   }
@@ -343,17 +344,17 @@ export async function performDeleteSale(
       .select("id");
     if (movementsError) {
       logError({ feature: "Sales", action: "deleteSale" }, "stock_movements delete failed", movementsError);
-      throw new Error("Could not reverse this sale's stock impact.");
+      throw userError("Could not reverse this sale's stock impact.");
     }
     if (!deletedMovements || deletedMovements.length === 0) {
-      throw new Error("Could not reverse this sale's stock impact — you may be missing the permission needed to delete stock movements.");
+      throw userError("Could not reverse this sale's stock impact — you may be missing the permission needed to delete stock movements.");
     }
   }
 
   const { error: deleteError } = await supabase.from("sales").delete().eq("id", sale.id);
   if (deleteError) {
     logError({ feature: "Sales", action: "deleteSale" }, "sales delete failed", deleteError);
-    throw new Error("Could not delete the sale.");
+    throw userError("Could not delete the sale.");
   }
 
   revalidatePath("/sales");
@@ -388,9 +389,9 @@ export async function deleteSale(id: string, reason?: string): Promise<DeleteSal
   const { data: sale, error: saleError } = await supabase.from("sales").select("id, total").eq("id", id).maybeSingle();
   if (saleError) {
     logError({ feature: "Sales", action: "deleteSale" }, "sale fetch failed", saleError);
-    throw new Error("Could not load this sale.");
+    throw userError("Could not load this sale.");
   }
-  if (!sale) throw new Error("Sale not found.");
+  if (!sale) throw userError("Sale not found.");
 
   // Owner/admin are always full-access (has_permission()'s own rule) — a
   // void threshold is meant to catch a manager's own void, not gate the

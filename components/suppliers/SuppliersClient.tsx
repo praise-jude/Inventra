@@ -13,6 +13,7 @@ const SupplierDetailSlideOver = dynamic(() =>
   import("@/components/suppliers/SupplierDetailSlideOver").then((m) => m.SupplierDetailSlideOver),
 );
 import type { SupplierRow, SupplierDetail } from "@/lib/queries/suppliers";
+import { errorMessage } from "@/lib/user-error";
 
 interface SuppliersFiltersState {
   q: string;
@@ -76,7 +77,7 @@ export function SuppliersClient({
         flash("Supplier deleted");
         router.refresh();
       } catch (err) {
-        flash(err instanceof Error ? err.message : "Could not delete the supplier.");
+        flash(errorMessage(err, "Could not delete the supplier."));
       } finally {
         setBusyId(null);
       }

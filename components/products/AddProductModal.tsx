@@ -6,6 +6,7 @@ import { useToast } from "@/components/app/ToastProvider";
 import { createProduct } from "@/lib/actions/products";
 import { ProductFormFields, type ProductFormState } from "@/components/products/ProductFormFields";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface Option {
   id: string;
@@ -82,7 +83,7 @@ export function AddProductModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create product.");
+      setError(errorMessage(err, "Could not create product."));
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { userError } from "@/lib/user-error";
 
 export interface ProductListRow {
   id: string;
@@ -116,7 +117,7 @@ export async function getProductsPage(
   });
   if (error) {
     console.error("[Inventra] getProductsPage failed:", error);
-    throw new Error("Could not load products.");
+    throw userError("Could not load products.");
   }
 
   const rows = (data ?? []) as unknown as {

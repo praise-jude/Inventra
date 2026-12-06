@@ -9,6 +9,7 @@ import { exportToPdf, exportToExcel, type ExportColumn } from "@/lib/export";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { CashRegisterRow, TodaysCashRegister } from "@/lib/queries/cash-register";
+import { errorMessage } from "@/lib/user-error";
 
 interface Props {
   branches: { id: string; name: string }[];
@@ -65,7 +66,7 @@ export function CashRegisterClient({ branches, branchId, today, history, isManag
       flash("Cash register opened for today");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not open the cash register.");
+      flash(errorMessage(err, "Could not open the cash register."));
     } finally {
       setOpening(false);
     }
@@ -89,7 +90,7 @@ export function CashRegisterClient({ branches, branchId, today, history, isManag
       setEditingOpen(false);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not update the opening balance.");
+      flash(errorMessage(err, "Could not update the opening balance."));
     } finally {
       setSavingEdit(false);
     }
@@ -121,7 +122,7 @@ export function CashRegisterClient({ branches, branchId, today, history, isManag
       flash("Business day closed");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not close the cash register.");
+      flash(errorMessage(err, "Could not close the cash register."));
     } finally {
       setClosing(false);
     }

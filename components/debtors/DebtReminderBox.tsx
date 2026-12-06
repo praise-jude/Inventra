@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useToast } from "@/components/app/ToastProvider";
 import { Button } from "@/components/ui/Button";
 import { getReminderInfo, logWhatsappReminder, sendReminderNow, setRemindersPaused, type ReminderInfo } from "@/lib/actions/debt-reminders";
+import { errorMessage } from "@/lib/user-error";
 
 // Reminder tools on an unpaid customer: WhatsApp from the owner's own phone
 // (free), email/SMS reminder, and the customer's personal payment link.
@@ -17,7 +18,7 @@ export function DebtReminderBox({ debtorId }: { debtorId: string }) {
     let cancelled = false;
     getReminderInfo(debtorId)
       .then((i) => !cancelled && setInfo(i))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Reminders aren't available."));
+      .catch((e) => !cancelled && setError(errorMessage(e, "Reminders aren't available.")));
     return () => {
       cancelled = true;
     };
@@ -33,7 +34,7 @@ export function DebtReminderBox({ debtorId }: { debtorId: string }) {
       flash(`Reminder sent by ${channels.join(" and ")}`);
       setInfo(await getReminderInfo(debtorId));
     } catch (e) {
-      flash(e instanceof Error ? e.message : "Could not send.");
+      flash(errorMessage(e, "Could not send."));
     } finally {
       setBusy(false);
     }

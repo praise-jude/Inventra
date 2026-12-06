@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isAdminRole, isManagerRole } from "@/lib/roles";
 import { logAudit } from "@/lib/actions/audit";
 import { notifyApprovers } from "@/lib/notifications-service";
+import { userError } from "@/lib/user-error";
 
 // Mirrors lib/actions/warehouses.ts's shape (local role-check +
 // logAudit after every mutation) rather than expenses.ts's (which skips
@@ -15,15 +16,15 @@ async function requireManagerOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!isManagerRole(profile.role)) {
-    throw new Error("Only an owner, admin, or manager can open or close the cash register.");
+    throw userError("Only an owner, admin, or manager can open or close the cash register.");
   }
   return {
     supabase,
@@ -39,15 +40,15 @@ async function requireAdminOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!isAdminRole(profile.role)) {
-    throw new Error("Only an owner or admin can edit the opening balance.");
+    throw userError("Only an owner or admin can edit the opening balance.");
   }
   return {
     supabase,
@@ -111,7 +112,7 @@ export interface OpenCashRegisterInput {
 
 export async function openCashRegister(input: OpenCashRegisterInput): Promise<string> {
   const { supabase, orgId, userId, role, actorName } = await requireManagerOrgId();
-  if (input.moneyAtHand < 0 || input.moneyInPurse < 0) throw new Error("Amounts can't be negative.");
+  if (input.moneyAtHand < 0 || input.moneyInPurse < 0) throw userError("Amounts can't be negative.");
 
   const { data: warehouse } = await supabase.from("warehouses").select("name").eq("id", input.warehouseId).maybeSingle();
   const businessDate = todayBusinessDate();
@@ -132,8 +133,8 @@ export async function openCashRegister(input: OpenCashRegisterInput): Promise<st
     .single();
   if (error) {
     console.error("[Inventra] openCashRegister failed:", error);
-    if (error.code === "23505") throw new Error("The cash register for this branch is already open today.");
-    throw new Error("Could not open the cash register.");
+    if (error.code === "23505") throw userError("The cash register for this branch is already open today.");
+    throw userError("Could not open the cash register.");
   }
 
   revalidatePath("/cash-register");
@@ -165,15 +166,15 @@ export interface UpdateCashRegisterOpeningInput {
 // spec: "Admin: can edit before closing."
 export async function updateCashRegisterOpening(id: string, input: UpdateCashRegisterOpeningInput): Promise<void> {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
-  if (input.moneyAtHand < 0 || input.moneyInPurse < 0) throw new Error("Amounts can't be negative.");
+  if (input.moneyAtHand < 0 || input.moneyInPurse < 0) throw userError("Amounts can't be negative.");
 
   const { data: before } = await supabase
     .from("daily_cash_registers")
     .select("status, money_at_hand, money_in_purse, warehouse_id, warehouses(name)")
     .eq("id", id)
     .maybeSingle();
-  if (!before) throw new Error("Cash register entry not found.");
-  if (before.status === "closed") throw new Error("This day is already closed and can't be edited.");
+  if (!before) throw userError("Cash register entry not found.");
+  if (before.status === "closed") throw userError("This day is already closed and can't be edited.");
 
   const openingBalance = input.moneyAtHand + input.moneyInPurse;
   const { error } = await supabase
@@ -182,7 +183,7 @@ export async function updateCashRegisterOpening(id: string, input: UpdateCashReg
     .eq("id", id);
   if (error) {
     console.error("[Inventra] updateCashRegisterOpening failed:", error);
-    throw new Error("Could not update the opening balance.");
+    throw userError("Could not update the opening balance.");
   }
 
   revalidatePath("/cash-register");
@@ -221,7 +222,7 @@ export interface CloseCashRegisterResult {
 export async function closeCashRegister(id: string, input: CloseCashRegisterInput): Promise<CloseCashRegisterResult> {
   const { supabase, orgId, userId, role, actorName } = await requireManagerOrgId();
   if ([input.otherCashIncome, input.cashExpenses, input.cashWithdrawals, input.actualCashCount].some((n) => n < 0)) {
-    throw new Error("Amounts can't be negative.");
+    throw userError("Amounts can't be negative.");
   }
 
   const { data: register } = await supabase
@@ -229,8 +230,8 @@ export async function closeCashRegister(id: string, input: CloseCashRegisterInpu
     .select("status, opening_balance, warehouse_id, business_date, warehouses(name)")
     .eq("id", id)
     .maybeSingle();
-  if (!register) throw new Error("Cash register entry not found.");
-  if (register.status === "closed") throw new Error("This day is already closed.");
+  if (!register) throw userError("Cash register entry not found.");
+  if (register.status === "closed") throw userError("This day is already closed.");
 
   const { cashSales } = await cashSalesSoFar(supabase, orgId, register.warehouse_id, register.business_date);
   const expectedClosingBalance =
@@ -255,7 +256,7 @@ export async function closeCashRegister(id: string, input: CloseCashRegisterInpu
     .eq("id", id);
   if (error) {
     console.error("[Inventra] closeCashRegister failed:", error);
-    throw new Error("Could not close the cash register.");
+    throw userError("Could not close the cash register.");
   }
 
   revalidatePath("/cash-register");

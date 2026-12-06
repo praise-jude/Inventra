@@ -14,6 +14,7 @@ import { Table, type TableColumn } from "@/components/ui/Table";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ExportMenu } from "@/components/ui/ExportMenu";
 import { ProductSearchSelect } from "@/components/ui/ProductSearchSelect";
+import { errorMessage } from "@/lib/user-error";
 
 const REASONS = ["Damaged in transit", "Stock recount", "Theft / loss", "Past expiry date", "Other"];
 
@@ -97,7 +98,7 @@ function CreateAdjustmentModal({ onClose }: { onClose: () => void }) {
       router.refresh();
       notifyDataChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record adjustment.");
+      setError(errorMessage(err, "Could not record adjustment."));
     } finally {
       setSaving(false);
     }

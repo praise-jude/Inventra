@@ -8,10 +8,11 @@ import { logAudit } from "@/lib/actions/audit";
 import { startCheckout, verifyAndApply } from "@/lib/api-platform/billing";
 import { API_PLANS, WALLET_TOPUP_MAX, WALLET_TOPUP_MIN, type ApiPlanKey } from "@/lib/api-platform/plans";
 import { isFeatureEnabled } from "@/lib/feature-flags-server";
+import { userError } from "@/lib/user-error";
 
 async function requireBillingOpen() {
   if (!(await isFeatureEnabled("api_billing")) || !(await isFeatureEnabled("api_platform"))) {
-    throw new Error("API plan purchases are paused right now. Please try again later.");
+    throw userError("API plan purchases are paused right now. Please try again later.");
   }
 }
 
@@ -22,7 +23,7 @@ export async function startApiPlanCheckout(planKey: ApiPlanKey): Promise<{ url: 
   const { profile, org } = await requireAdminProfile();
   await requireBillingOpen();
   const plan = API_PLANS.find((p) => p.key === planKey);
-  if (!plan || plan.priceMonthly <= 0) throw new Error("Choose a paid plan.");
+  if (!plan || plan.priceMonthly <= 0) throw userError("Choose a paid plan.");
   const url = await startCheckout({
     orgId: org.id,
     userId: profile.id,
@@ -39,7 +40,7 @@ export async function startWalletTopup(amount: number): Promise<{ url: string }>
   await requireBillingOpen();
   const naira = Math.round(Number(amount));
   if (!Number.isFinite(naira) || naira < WALLET_TOPUP_MIN || naira > WALLET_TOPUP_MAX) {
-    throw new Error(`Top up between ₦${WALLET_TOPUP_MIN.toLocaleString()} and ₦${WALLET_TOPUP_MAX.toLocaleString()}.`);
+    throw userError(`Top up between ₦${WALLET_TOPUP_MIN.toLocaleString()} and ₦${WALLET_TOPUP_MAX.toLocaleString()}.`);
   }
   const url = await startCheckout({
     orgId: org.id,
@@ -56,7 +57,7 @@ export async function setApiAutoRenew(autoRenew: boolean): Promise<void> {
   const { profile, org } = await requireAdminProfile();
   const admin = createAdminClient();
   const { error } = await admin.from("api_accounts").upsert({ org_id: org.id, auto_renew: autoRenew, updated_at: new Date().toISOString() });
-  if (error) throw new Error("Could not update auto-renew.");
+  if (error) throw userError("Could not update auto-renew.");
   await logAudit({
     orgId: org.id,
     actorId: profile.id,

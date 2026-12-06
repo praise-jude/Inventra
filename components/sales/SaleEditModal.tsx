@@ -8,6 +8,7 @@ import type { SaleDetail } from "@/lib/queries/sales";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const PAYMENT_OPTIONS = [
   { value: "cash", label: "Cash" },
@@ -45,7 +46,7 @@ export function SaleEditModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the sale.");
+      setError(errorMessage(err, "Could not update the sale."));
     } finally {
       setSaving(false);
     }

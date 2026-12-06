@@ -7,6 +7,7 @@ import { logAudit } from "@/lib/actions/audit";
 import { createDedicatedAccount, paystackKeyFor, upsertDvaCustomer } from "@/lib/api-platform/providers/paystack-api";
 import { normalizePhone } from "@/lib/api-platform/validate";
 import { claimEarlyTransfer, claimTransfer, EARLY_TRANSFER_MINUTES, type IncomingTransfer } from "@/lib/transfers";
+import { userError } from "@/lib/user-error";
 
 export interface TransferAccount {
   accountNumber: string;
@@ -16,7 +17,7 @@ export interface TransferAccount {
 
 async function requireTill() {
   const ctx = await requireProfile();
-  if (ctx.profile.role === "warehouse") throw new Error("Warehouse accounts can't take payments.");
+  if (ctx.profile.role === "warehouse") throw userError("Warehouse accounts can't take payments.");
   return ctx;
 }
 
@@ -40,11 +41,11 @@ export async function setupTransferAccount(input: { phone: string }): Promise<Tr
   if (existing) return existing;
 
   const phone = normalizePhone(input.phone.trim());
-  if (!phone) throw new Error("Enter a valid phone number.");
+  if (!phone) throw userError("Enter a valid phone number.");
   const { data: store } = await admin.from("storefronts").select("subaccount_code").eq("org_id", org.id).maybeSingle();
-  if (!store?.subaccount_code) throw new Error("First connect your bank on the Online Shop page. Transfers settle to that bank.");
+  if (!store?.subaccount_code) throw userError("First connect your bank on the Online Shop page. Transfers settle to that bank.");
   const key = paystackKeyFor("live");
-  if (!key) throw new Error("Payments aren't set up yet.");
+  if (!key) throw userError("Payments aren't set up yet.");
 
   let account;
   try {
@@ -61,7 +62,7 @@ export async function setupTransferAccount(input: { phone: string }): Promise<Tr
   } catch (err) {
     console.error("[Inventra] dedicated account setup failed:", org.id, err);
     const msg = err instanceof Error ? err.message : "";
-    throw new Error(
+    throw userError(
       /not (enabled|available)|feature|contact/i.test(msg)
         ? "Automatic transfers aren't switched on for Inventra's Paystack yet. Please try again later."
         : `Could not create your account number. ${msg}`.trim(),
@@ -77,7 +78,7 @@ export async function setupTransferAccount(input: { phone: string }): Promise<Tr
     bank_name: account.dva.bank?.name ?? "Bank",
   };
   const { error } = await admin.from("transfer_accounts").upsert(row);
-  if (error) throw new Error("Your account number was created but could not be saved. Please try again.");
+  if (error) throw userError("Your account number was created but could not be saved. Please try again.");
   void logAudit({
     orgId: org.id,
     actorId: profile.id,
@@ -102,7 +103,7 @@ export interface WaitState {
 async function readWait(waitId: string, orgId: string): Promise<WaitState> {
   const admin = createAdminClient();
   const { data: wait } = await admin.from("transfer_waits").select("id, status, transfer_id").eq("id", waitId).eq("org_id", orgId).maybeSingle();
-  if (!wait) throw new Error("This payment request no longer exists.");
+  if (!wait) throw userError("This payment request no longer exists.");
   let transfer: IncomingTransfer | null = null;
   if (wait.transfer_id) {
     const { data } = await admin.from("incoming_transfers").select("id, amount, sender_name, sender_bank, received_at").eq("id", wait.transfer_id).single();
@@ -114,14 +115,14 @@ async function readWait(waitId: string, orgId: string): Promise<WaitState> {
 export async function startTransferWait(amount: number): Promise<WaitState> {
   const { profile, org } = await requireTill();
   const value = Math.round(amount * 100) / 100;
-  if (!(value > 0)) throw new Error("Amount must be more than zero.");
+  if (!(value > 0)) throw userError("Amount must be more than zero.");
   const admin = createAdminClient();
   const { data: wait, error } = await admin
     .from("transfer_waits")
     .insert({ org_id: org.id, amount: value, created_by: profile.id })
     .select("id, org_id, amount")
     .single();
-  if (error || !wait) throw new Error("Could not start waiting for the transfer.");
+  if (error || !wait) throw userError("Could not start waiting for the transfer.");
   await claimEarlyTransfer(admin, { id: wait.id, org_id: wait.org_id, amount: Number(wait.amount) });
   return readWait(wait.id, org.id);
 }
@@ -154,7 +155,7 @@ export async function listUnclaimedTransfers(): Promise<IncomingTransfer[]> {
 export async function pickTransferForWait(waitId: string, transferId: string): Promise<WaitState> {
   const { org } = await requireTill();
   const ok = await claimTransfer(createAdminClient(), { id: waitId, org_id: org.id }, transferId);
-  if (!ok) throw new Error("That transfer has already been used.");
+  if (!ok) throw userError("That transfer has already been used.");
   return readWait(waitId, org.id);
 }
 

@@ -8,6 +8,7 @@ import { COUNTRIES, statesForCountry } from "@/lib/geo/countries";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface Props {
   canEditBusiness: boolean;
@@ -62,7 +63,7 @@ export function CompleteProfileForm({ canEditBusiness, businessName, businessEma
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save your profile.");
+      setError(errorMessage(err, "Could not save your profile."));
     } finally {
       setSaving(false);
     }

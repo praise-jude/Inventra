@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useToast } from "@/components/app/ToastProvider";
 import { setFeatureFlag } from "@/lib/actions/platform-admin";
 import { FEATURE_FLAGS, FLAG_GROUPS } from "@/lib/feature-flags";
+import { errorMessage } from "@/lib/user-error";
 
 export interface FlagState {
   enabled: boolean;
@@ -48,7 +49,7 @@ export function FeatureSwitchesClient({ initial }: { initial: Record<string, Fla
       flash(`${label} is now ${next ? "ON" : "OFF"}.`);
     } catch (err) {
       setFlags((f) => ({ ...f, [key]: { ...f[key], enabled: !next } }));
-      flash(err instanceof Error ? err.message : "Could not save the switch.");
+      flash(errorMessage(err, "Could not save the switch."));
     } finally {
       setBusy(null);
     }

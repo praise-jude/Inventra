@@ -5,19 +5,20 @@ import { createClient } from "@/lib/supabase/server";
 import { canManageCustomers, UpgradeRequiredError } from "@/lib/entitlements";
 import { logAudit } from "@/lib/actions/audit";
 import { getDebtorDetail, type DebtorDetail } from "@/lib/queries/debtors";
+import { userError } from "@/lib/user-error";
 
 async function requireOrgId() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name, branch_id")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   return {
     supabase,
     orgId: profile.org_id as string,
@@ -47,8 +48,8 @@ export async function createDebtor(input: DebtorInput) {
     throw new UpgradeRequiredError("Customer management is a Premium feature. Upgrade to Premium to track customer credit.");
   }
   const customerName = input.customerName.trim();
-  if (!customerName) throw new Error("Customer name is required.");
-  if (input.amountOwed < 0) throw new Error("Amount owed can't be negative.");
+  if (!customerName) throw userError("Customer name is required.");
+  if (input.amountOwed < 0) throw userError("Amount owed can't be negative.");
 
   // Tags the record with whatever branch the creating user is at (if any) —
   // not restricted to Cashier/Warehouse roles, since an Owner/Admin/Manager
@@ -72,7 +73,7 @@ export async function createDebtor(input: DebtorInput) {
     .single();
   if (error) {
     console.error("[Inventra] createDebtor failed:", error);
-    throw new Error("Could not create the debtor.");
+    throw userError("Could not create the debtor.");
   }
   revalidatePath("/debtors");
 
@@ -96,7 +97,7 @@ export async function updateDebtor(id: string, input: DebtorInput & { status?: s
     throw new UpgradeRequiredError("Customer management is a Premium feature. Upgrade to Premium to track customer credit.");
   }
   const customerName = input.customerName.trim();
-  if (!customerName) throw new Error("Customer name is required.");
+  if (!customerName) throw userError("Customer name is required.");
 
   const patch: Record<string, unknown> = {
     customer_name: customerName,
@@ -110,7 +111,7 @@ export async function updateDebtor(id: string, input: DebtorInput & { status?: s
   const { error } = await supabase.from("debtors").update(patch).eq("id", id);
   if (error) {
     console.error("[Inventra] updateDebtor failed:", error);
-    throw new Error("Could not update the debtor.");
+    throw userError("Could not update the debtor.");
   }
   revalidatePath("/debtors");
 
@@ -137,7 +138,7 @@ export async function updateDebtorStatus(id: string, status: string) {
   const { error } = await supabase.from("debtors").update({ status }).eq("id", id);
   if (error) {
     console.error("[Inventra] updateDebtorStatus failed:", error);
-    throw new Error("Could not update the debtor's status.");
+    throw userError("Could not update the debtor's status.");
   }
   revalidatePath("/debtors");
 
@@ -161,14 +162,14 @@ export async function deleteDebtor(id: string) {
     throw new UpgradeRequiredError("Customer management is a Premium feature. Upgrade to Premium to track customer credit.");
   }
   if (!["owner", "admin"].includes(role)) {
-    throw new Error("Only an owner or admin can delete a debtor.");
+    throw userError("Only an owner or admin can delete a debtor.");
   }
 
   const { data: debtor } = await supabase.from("debtors").select("customer_name").eq("id", id).maybeSingle();
   const { error } = await supabase.from("debtors").delete().eq("id", id);
   if (error) {
     console.error("[Inventra] deleteDebtor failed:", error);
-    throw new Error("Could not delete the debtor.");
+    throw userError("Could not delete the debtor.");
   }
   revalidatePath("/debtors");
 
@@ -190,12 +191,12 @@ export async function recordPayment(debtorId: string, amount: number, note?: str
   if (!(await canManageCustomers())) {
     throw new UpgradeRequiredError("Customer management is a Premium feature. Upgrade to Premium to track customer credit.");
   }
-  if (amount <= 0) throw new Error("Payment amount must be greater than zero.");
+  if (amount <= 0) throw userError("Payment amount must be greater than zero.");
 
   const { data: debtor } = await supabase.from("debtors").select("amount_owed, customer_name").eq("id", debtorId).single();
-  if (!debtor) throw new Error("Debtor not found.");
+  if (!debtor) throw userError("Debtor not found.");
   if (amount > Number(debtor.amount_owed)) {
-    throw new Error("Payment amount can't exceed the outstanding balance.");
+    throw userError("Payment amount can't exceed the outstanding balance.");
   }
 
   const { error } = await supabase
@@ -203,7 +204,7 @@ export async function recordPayment(debtorId: string, amount: number, note?: str
     .insert({ org_id: orgId, debtor_id: debtorId, amount, note: note?.trim() || null });
   if (error) {
     console.error("[Inventra] recordPayment failed:", error);
-    throw new Error("Could not record the payment.");
+    throw userError("Could not record the payment.");
   }
   revalidatePath("/debtors");
 

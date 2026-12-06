@@ -9,6 +9,7 @@ import { archiveInvoicePdf, deleteInvoice, getInvoicePdfArchiveUrl, updateInvoic
 import { exportCustomerInvoicePdf } from "@/lib/export";
 import type { InvoiceDetail } from "@/lib/queries/invoices";
 import type { CustomerInvoiceStatus } from "@/lib/supabase/database.types";
+import { errorMessage } from "@/lib/user-error";
 
 const STATUS_STYLE: Record<string, { color: string; background: string }> = {
   draft: { color: "var(--muted)", background: "var(--hover)" },
@@ -74,7 +75,7 @@ export function InvoiceDetailSlideOver({
       flash("Status updated");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not update the status.");
+      flash(errorMessage(err, "Could not update the status."));
     } finally {
       setStatusBusy(false);
     }
@@ -89,7 +90,7 @@ export function InvoiceDetailSlideOver({
       onClose();
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete the invoice.");
+      flash(errorMessage(err, "Could not delete the invoice."));
     } finally {
       setDeleteBusy(false);
     }

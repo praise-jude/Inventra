@@ -2,6 +2,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { escapeIlikeTerm } from "@/lib/postgrest-filter";
 import type { PaymentMethod } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface SaleListRow {
   id: string;
@@ -85,7 +86,7 @@ export async function getSalesPage(
   const { data: sales, error, count } = await query.range(from, to);
   if (error) {
     console.error("[Inventra] getSalesPage (sales) failed:", error.message, error.details, error.hint, error.code);
-    throw new Error("Could not load sales.");
+    throw userError("Could not load sales.");
   }
 
   const saleIds = (sales ?? []).map((s) => s.id);
@@ -97,11 +98,11 @@ export async function getSalesPage(
   ]);
   if (payError) {
     console.error("[Inventra] getSalesPage (payments) failed:", payError.message, payError.details, payError.hint, payError.code);
-    throw new Error("Could not load sales.");
+    throw userError("Could not load sales.");
   }
   if (itemError) {
     console.error("[Inventra] getSalesPage (items) failed:", itemError.message, itemError.details, itemError.hint, itemError.code);
-    throw new Error("Could not load sales.");
+    throw userError("Could not load sales.");
   }
 
   const methodsBySale = new Map<string, PaymentMethod[]>();
@@ -190,11 +191,11 @@ export async function getSaleDetail(id: string): Promise<SaleDetail | null> {
     ]);
   if (itemError) {
     console.error("[Inventra] getSaleDetail (items) failed:", itemError.message, itemError.details, itemError.hint, itemError.code);
-    throw new Error("Could not load this sale's line items.");
+    throw userError("Could not load this sale's line items.");
   }
   if (payError) {
     console.error("[Inventra] getSaleDetail (payments) failed:", payError.message, payError.details, payError.hint, payError.code);
-    throw new Error("Could not load this sale's payments.");
+    throw userError("Could not load this sale's payments.");
   }
 
   const warehouse = sale.warehouses as unknown as { name: string; address: string | null } | null;

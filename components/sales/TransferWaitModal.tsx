@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cancelTransferWait, checkTransferWait, listUnclaimedTransfers, pickTransferForWait, startTransferWait, type TransferAccount, type WaitState } from "@/lib/actions/transfers";
 import type { IncomingTransfer } from "@/lib/transfers";
+import { errorMessage } from "@/lib/user-error";
 
 const POLL_MS = 3000;
 
@@ -32,7 +33,7 @@ export function TransferWaitModal({
     let cancelled = false;
     startTransferWait(amount)
       .then((s) => !cancelled && setState(s))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "Could not start."));
+      .catch((e) => !cancelled && setError(errorMessage(e, "Could not start.")));
     return () => {
       cancelled = true;
     };
@@ -72,7 +73,7 @@ export function TransferWaitModal({
     try {
       setState(await pickTransferForWait(state.waitId, t.id));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not use that transfer.");
+      setError(errorMessage(e, "Could not use that transfer."));
       void showOthers();
     }
   }

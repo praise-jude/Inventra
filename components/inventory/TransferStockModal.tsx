@@ -8,6 +8,7 @@ import type { WarehouseProductOption } from "@/lib/queries/inventory";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface WarehouseOption {
   id: string;
@@ -54,7 +55,7 @@ export function TransferStockModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not transfer the product.");
+      setError(errorMessage(err, "Could not transfer the product."));
     } finally {
       setSaving(false);
     }

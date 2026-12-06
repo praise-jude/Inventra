@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/app/ToastProvider";
 import { restoreOrganization } from "@/lib/actions/platform-admin";
+import { errorMessage } from "@/lib/user-error";
 
 export function RestoreButton({ orgId, name }: { orgId: string; name: string }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export function RestoreButton({ orgId, name }: { orgId: string; name: string }) 
       flash(`${name} restored.`);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not restore.");
+      flash(errorMessage(err, "Could not restore."));
     } finally {
       setBusy(false);
     }

@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { orIlike } from "@/lib/postgrest-filter";
+import { userError } from "@/lib/user-error";
 
 export interface AuditLogRow {
   id: string;
@@ -64,7 +65,7 @@ export async function getAuditLogs(
   const { data, error, count } = await query.range(from, to);
   if (error) {
     console.error("[Inventra] getAuditLogs failed:", error);
-    throw new Error("Could not load the audit log.");
+    throw userError("Could not load the audit log.");
   }
   return { rows: (data ?? []).map(mapRow), total: count ?? 0 };
 }
@@ -85,7 +86,7 @@ export async function getAuditLogExportRows(filters: AuditLogFilters): Promise<A
   const { data, error } = await query;
   if (error) {
     console.error("[Inventra] getAuditLogExportRows failed:", error);
-    throw new Error("Could not export the audit log.");
+    throw userError("Could not export the audit log.");
   }
   return (data ?? []).map(mapRow);
 }

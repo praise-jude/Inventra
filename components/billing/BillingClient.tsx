@@ -18,6 +18,7 @@ import { PricingPlans } from "@/components/billing/PricingPlans";
 import { SubscriptionStatusBadge } from "@/components/billing/SubscriptionStatusBadge";
 import { PaymentMethodCard } from "@/components/billing/PaymentMethodCard";
 import type { Invoice, Subscription } from "@/lib/supabase/database.types";
+import { errorMessage } from "@/lib/user-error";
 
 const INVOICE_STYLE: Record<string, { color: string; background: string }> = {
   paid: { color: "var(--green)", background: "var(--green-weak)" },
@@ -63,7 +64,7 @@ export function BillingClient({ orgName, subscription, invoices }: Props) {
       flash(`Switched to the ${key} plan`);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not change plan.");
+      flash(errorMessage(err, "Could not change plan."));
     } finally {
       setBusy(null);
     }
@@ -76,7 +77,7 @@ export function BillingClient({ orgName, subscription, invoices }: Props) {
       const { authorizationUrl } = await initiateAddCard(planKey);
       window.location.href = authorizationUrl;
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not start card setup.");
+      flash(errorMessage(err, "Could not start card setup."));
       setBusy(null);
     }
   }
@@ -88,7 +89,7 @@ export function BillingClient({ orgName, subscription, invoices }: Props) {
       flash("Payment method removed. You'll keep access until your current period ends.");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not remove payment method.");
+      flash(errorMessage(err, "Could not remove payment method."));
     } finally {
       setBusy(null);
     }
@@ -101,7 +102,7 @@ export function BillingClient({ orgName, subscription, invoices }: Props) {
       flash("Subscription cancelled. You'll keep access until the current period ends.");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not cancel subscription.");
+      flash(errorMessage(err, "Could not cancel subscription."));
     } finally {
       setBusy(null);
     }
@@ -114,7 +115,7 @@ export function BillingClient({ orgName, subscription, invoices }: Props) {
       flash("Subscription reactivated.");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not reactivate subscription.");
+      flash(errorMessage(err, "Could not reactivate subscription."));
     } finally {
       setBusy(null);
     }

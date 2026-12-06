@@ -11,6 +11,7 @@ import type { BranchStaffRow } from "@/lib/queries/branch-staff";
 import { formatMoney, formatNumber } from "@/lib/format";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { BranchStaffPanel } from "@/components/branch-staff/BranchStaffPanel";
+import { errorMessage } from "@/lib/user-error";
 
 const WarehouseModal = dynamic(() => import("@/components/inventory/WarehouseModal").then((m) => m.WarehouseModal));
 const TransferStockModal = dynamic(() =>
@@ -54,7 +55,7 @@ export function WarehousesClient({
       flash("Branch archived");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not archive the branch.");
+      flash(errorMessage(err, "Could not archive the branch."));
     } finally {
       setBusyId(null);
     }
@@ -67,7 +68,7 @@ export function WarehousesClient({
       flash("Branch reactivated");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not reactivate the branch.");
+      flash(errorMessage(err, "Could not reactivate the branch."));
     } finally {
       setBusyId(null);
     }
@@ -81,7 +82,7 @@ export function WarehousesClient({
       flash("Branch deleted");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete the branch.");
+      flash(errorMessage(err, "Could not delete the branch."));
     } finally {
       setBusyId(null);
     }
@@ -97,7 +98,7 @@ export function WarehousesClient({
       flash(`New code ${code} copied to clipboard`);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not generate a signup code.");
+      flash(errorMessage(err, "Could not generate a signup code."));
     } finally {
       setBusyId(null);
     }
@@ -111,7 +112,7 @@ export function WarehousesClient({
       flash("Signup code revoked");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not revoke the signup code.");
+      flash(errorMessage(err, "Could not revoke the signup code."));
     } finally {
       setBusyId(null);
     }

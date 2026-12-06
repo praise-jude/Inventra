@@ -9,6 +9,7 @@ import { COUNTRIES, statesForCountry } from "@/lib/geo/countries";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface ManagerOption {
   id: string;
@@ -67,7 +68,7 @@ export function WarehouseModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the warehouse.");
+      setError(errorMessage(err, "Could not save the warehouse."));
     } finally {
       setSaving(false);
     }

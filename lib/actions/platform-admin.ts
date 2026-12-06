@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { flagByKey } from "@/lib/feature-flags";
 import { invalidateFeatureFlags } from "@/lib/feature-flags-server";
 import { audienceEmails, sendMarketingEmails, type Audience } from "@/lib/marketing-email";
+import { userError } from "@/lib/user-error";
 
 // Independently re-checks authorization rather than trusting that only the
 // gated /admin page could have called this — same defense-in-depth pattern
@@ -39,7 +40,7 @@ const API_PLAN_KEYS = ["free", "starter", "growth", "scale"];
 // customer). months=0 with "free" drops them to Free immediately.
 export async function setOrgApiPlan(orgId: string, planKey: string, months: number): Promise<void> {
   await requirePlatformAdmin();
-  if (!API_PLAN_KEYS.includes(planKey)) throw new Error("Unknown plan.");
+  if (!API_PLAN_KEYS.includes(planKey)) throw userError("Unknown plan.");
   const n = Math.max(0, Math.min(24, Math.round(months)));
   const now = new Date();
   const end = new Date(now);
@@ -63,7 +64,7 @@ export async function setOrgApiPlan(orgId: string, planKey: string, months: numb
 export async function adjustOrgWallet(orgId: string, amount: number, note: string): Promise<void> {
   const { email } = await requirePlatformAdmin();
   const value = Math.round(Number(amount) * 100) / 100;
-  if (!Number.isFinite(value) || value === 0 || Math.abs(value) > 10_000_000) throw new Error("Enter a non-zero amount up to ₦10m.");
+  if (!Number.isFinite(value) || value === 0 || Math.abs(value) > 10_000_000) throw userError("Enter a non-zero amount up to ₦10m.");
   const admin = createAdminClient();
   const { error } = await admin.rpc("api_wallet_credit", {
     p_org_id: orgId,
@@ -129,17 +130,17 @@ function platformAdminEmails(): string[] {
 
 async function loadProfile(admin: Admin, userId: string) {
   const { data } = await admin.from("profiles").select("id, org_id, email, role, first_name, last_name, suspended_at").eq("id", userId).maybeSingle();
-  if (!data) throw new Error("User not found.");
+  if (!data) throw userError("User not found.");
   return data;
 }
 
 export async function setFeatureFlag(key: string, enabled: boolean): Promise<void> {
   const { email } = await requirePlatformAdmin();
   const def = flagByKey(key);
-  if (!def) throw new Error("Unknown feature.");
+  if (!def) throw userError("Unknown feature.");
   const admin = createAdminClient();
   const { error } = await admin.from("platform_feature_flags").upsert({ key, enabled, updated_at: new Date().toISOString(), updated_by: email });
-  if (error) throw new Error("Could not save the switch.");
+  if (error) throw userError("Could not save the switch.");
   invalidateFeatureFlags();
   await logAdminAction(admin, email, enabled ? "feature.enabled" : "feature.disabled", { type: "feature", id: key, label: def.label });
   revalidatePath("/admin/features");
@@ -147,7 +148,7 @@ export async function setFeatureFlag(key: string, enabled: boolean): Promise<voi
 
 async function setUserSuspended(admin: Admin, userId: string, suspended: boolean) {
   const { error } = await admin.from("profiles").update({ suspended_at: suspended ? new Date().toISOString() : null }).eq("id", userId);
-  if (error) throw new Error(`Could not update the account: ${error.message}`);
+  if (error) throw userError(`Could not update the account: ${error.message}`);
   // Auth-level ban too, so a suspended user can't sign in (or refresh a
   // session) on the website or the mobile app.
   const { error: banError } = await admin.auth.admin.updateUserById(userId, { ban_duration: suspended ? FOREVER : "none" });
@@ -158,7 +159,7 @@ export async function suspendUser(userId: string, reason: string): Promise<void>
   const { email } = await requirePlatformAdmin();
   const admin = createAdminClient();
   const p = await loadProfile(admin, userId);
-  if (platformAdminEmails().includes(p.email.toLowerCase())) throw new Error("Platform admins can't be suspended here.");
+  if (platformAdminEmails().includes(p.email.toLowerCase())) throw userError("Platform admins can't be suspended here.");
   await setUserSuspended(admin, userId, true);
   await logAdminAction(admin, email, "user.suspended", { type: "user", id: userId, label: p.email }, { reason: reason.trim() || null });
   revalidatePath("/admin/users");
@@ -180,12 +181,12 @@ export async function deleteUser(userId: string, confirmEmail: string): Promise<
   const { email } = await requirePlatformAdmin();
   const admin = createAdminClient();
   const p = await loadProfile(admin, userId);
-  if (confirmEmail.trim().toLowerCase() !== p.email.toLowerCase()) throw new Error("Type the user's email exactly to confirm.");
-  if (platformAdminEmails().includes(p.email.toLowerCase())) throw new Error("Platform admins can't be deleted here.");
-  if (p.role === "owner") throw new Error("This user owns their business. Delete the business from Accounts instead.");
+  if (confirmEmail.trim().toLowerCase() !== p.email.toLowerCase()) throw userError("Type the user's email exactly to confirm.");
+  if (platformAdminEmails().includes(p.email.toLowerCase())) throw userError("Platform admins can't be deleted here.");
+  if (p.role === "owner") throw userError("This user owns their business. Delete the business from Accounts instead.");
   const { error } = await admin.auth.admin.deleteUser(userId);
   if (error) {
-    throw new Error("This user has sales, stock or other records in their business, so they can't be removed on their own. Suspend them instead.");
+    throw userError("This user has sales, stock or other records in their business, so they can't be removed on their own. Suspend them instead.");
   }
   await logAdminAction(admin, email, "user.deleted", { type: "user", id: userId, label: p.email }, { org_id: p.org_id, role: p.role });
   revalidatePath("/admin/users");
@@ -199,9 +200,9 @@ export async function setOrganizationSuspended(orgId: string, suspended: boolean
     admin.from("organizations").select("name").eq("id", orgId).maybeSingle(),
     admin.from("profiles").select("id, email").eq("org_id", orgId),
   ]);
-  if (!org) throw new Error("Business not found.");
+  if (!org) throw userError("Business not found.");
   if (suspended && (members ?? []).some((m) => platformAdminEmails().includes(m.email.toLowerCase()))) {
-    throw new Error("This business includes a platform admin and can't be suspended here.");
+    throw userError("This business includes a platform admin and can't be suspended here.");
   }
   for (const m of members ?? []) await setUserSuspended(admin, m.id, suspended);
   await admin.from("api_accounts").upsert({
@@ -230,13 +231,13 @@ export async function deleteOrganizations(
   confirmation: string,
 ): Promise<{ deleted: number; skipped: { id: string; name: string; reason: string }[] }> {
   const { email } = await requirePlatformAdmin();
-  if (orgIds.length === 0 || orgIds.length > 100) throw new Error("Select between 1 and 100 businesses.");
+  if (orgIds.length === 0 || orgIds.length > 100) throw userError("Select between 1 and 100 businesses.");
   const admin = createAdminClient();
   const { data: orgs } = await admin.from("organizations").select("id, name").in("id", orgIds).is("deleted_at", null);
-  if (!orgs?.length) throw new Error("Businesses not found.");
+  if (!orgs?.length) throw userError("Businesses not found.");
   const expected = orgs.length === 1 ? orgs[0].name.trim() : "DELETE";
   if (confirmation.trim() !== expected) {
-    throw new Error(orgs.length === 1 ? "Type the business name exactly to confirm." : "Type DELETE to confirm.");
+    throw userError(orgs.length === 1 ? "Type the business name exactly to confirm." : "Type DELETE to confirm.");
   }
 
   const now = new Date().toISOString();
@@ -290,11 +291,11 @@ export async function restoreOrganization(orgId: string): Promise<void> {
   const { email } = await requirePlatformAdmin();
   const admin = createAdminClient();
   const { data: org } = await admin.from("organizations").select("name, deleted_at, deleted_member_ids").eq("id", orgId).maybeSingle();
-  if (!org?.deleted_at) throw new Error("This business isn't in the recycle bin.");
+  if (!org?.deleted_at) throw userError("This business isn't in the recycle bin.");
   for (const id of org.deleted_member_ids ?? []) await setUserSuspended(admin, id, false);
   await admin.from("api_accounts").update({ suspended_at: null, suspended_reason: null, updated_at: new Date().toISOString() }).eq("org_id", orgId);
   const { error } = await admin.from("organizations").update({ deleted_at: null, deleted_by: null, purge_at: null, deleted_member_ids: [] }).eq("id", orgId);
-  if (error) throw new Error("Could not restore this business.");
+  if (error) throw userError("Could not restore this business.");
   await logAdminAction(admin, email, "business.restored", { type: "business", id: orgId, label: org.name });
   revalidatePath("/admin/recycle-bin");
   revalidatePath("/admin/accounts");
@@ -302,19 +303,19 @@ export async function restoreOrganization(orgId: string): Promise<void> {
 
 export async function sendTestBroadcast(subject: string, body: string): Promise<void> {
   const { email } = await requirePlatformAdmin();
-  if (!subject.trim() || !body.trim()) throw new Error("Add a subject and message.");
+  if (!subject.trim() || !body.trim()) throw userError("Add a subject and message.");
   const res = await sendMarketingEmails([email], `[Test] ${subject.trim()}`, body);
-  if (!res.sent) throw new Error("The test email failed to send.");
+  if (!res.sent) throw userError("The test email failed to send.");
 }
 
 export async function sendBroadcast(subject: string, body: string, audience: string, confirmation: string): Promise<{ sent: number; failed: number }> {
   const { email } = await requirePlatformAdmin();
-  if (confirmation !== "SEND") throw new Error("Type SEND to confirm.");
-  if (!["all", "active", "inactive", "free", "paying"].includes(audience)) throw new Error("Choose who to send to.");
-  if (!subject.trim() || !body.trim()) throw new Error("Add a subject and message.");
+  if (confirmation !== "SEND") throw userError("Type SEND to confirm.");
+  if (!["all", "active", "inactive", "free", "paying"].includes(audience)) throw userError("Choose who to send to.");
+  if (!subject.trim() || !body.trim()) throw userError("Add a subject and message.");
   const recipients = await audienceEmails(audience as Audience);
-  if (recipients.length === 0) throw new Error("Nobody matches that audience.");
-  if (recipients.length > 2000) throw new Error("Broadcasts are limited to 2,000 recipients at a time.");
+  if (recipients.length === 0) throw userError("Nobody matches that audience.");
+  if (recipients.length > 2000) throw userError("Broadcasts are limited to 2,000 recipients at a time.");
   const res = await sendMarketingEmails(recipients, subject.trim(), body);
   const admin = createAdminClient();
   await admin.from("admin_broadcasts").insert({ admin_email: email, audience, subject: subject.trim(), body, recipients: res.sent, failed: res.failed });

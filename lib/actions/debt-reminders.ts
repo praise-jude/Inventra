@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdminProfile, requireProfile } from "@/lib/queries/session";
 import { canManageCustomers, UpgradeRequiredError } from "@/lib/entitlements";
 import { payLink, reminderMessage, sendDebtReminder, whatsappLink } from "@/lib/debt-reminders";
+import { userError } from "@/lib/user-error";
 
 async function loadDebtor(id: string) {
   const { org } = await requireProfile();
@@ -17,7 +18,7 @@ async function loadDebtor(id: string) {
     .select("id, org_id, customer_name, phone, email, amount_owed, pay_token, last_reminded_at, reminder_count, reminders_paused")
     .eq("id", id)
     .maybeSingle();
-  if (!data || data.org_id !== org.id) throw new Error("Customer not found.");
+  if (!data || data.org_id !== org.id) throw userError("Customer not found.");
   return { org, debtor: { ...data, amount_owed: Number(data.amount_owed) } };
 }
 
@@ -47,9 +48,9 @@ export async function getReminderInfo(debtorId: string): Promise<ReminderInfo> {
 
 export async function sendReminderNow(debtorId: string): Promise<{ channels: string[] }> {
   const { debtor } = await loadDebtor(debtorId);
-  if (debtor.amount_owed <= 0) throw new Error("This customer doesn't owe anything.");
+  if (debtor.amount_owed <= 0) throw userError("This customer doesn't owe anything.");
   const channels = await sendDebtReminder(createAdminClient(), debtor, false);
-  if (!channels.length) throw new Error("No email on file (and text messages aren't set up). Use the WhatsApp button instead.");
+  if (!channels.length) throw userError("No email on file (and text messages aren't set up). Use the WhatsApp button instead.");
   revalidatePath("/debtors");
   return { channels };
 }
@@ -85,11 +86,11 @@ export async function saveAutoReminderSettings(input: AutoReminderSettings): Pro
   if (!(await canManageCustomers())) throw new UpgradeRequiredError("Debt reminders are part of Premium customer management.");
   const everyDays = Math.round(input.everyDays);
   const maxReminders = Math.round(input.maxReminders);
-  if (!(everyDays >= 1 && everyDays <= 60)) throw new Error("Send every 1 to 60 days.");
-  if (!(maxReminders >= 1 && maxReminders <= 20)) throw new Error("Stop after 1 to 20 reminders.");
+  if (!(everyDays >= 1 && everyDays <= 60)) throw userError("Send every 1 to 60 days.");
+  if (!(maxReminders >= 1 && maxReminders <= 20)) throw userError("Stop after 1 to 20 reminders.");
   const { error } = await createAdminClient()
     .from("debt_reminder_settings")
     .upsert({ org_id: org.id, auto_enabled: input.autoEnabled, every_days: everyDays, max_reminders: maxReminders, updated_at: new Date().toISOString() });
-  if (error) throw new Error("Could not save.");
+  if (error) throw userError("Could not save.");
   revalidatePath("/debtors");
 }

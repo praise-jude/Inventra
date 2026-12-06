@@ -6,6 +6,7 @@ import { useToast } from "@/components/app/ToastProvider";
 import { approveBranchStaff, rejectBranchStaff, removeBranchStaff, resendBranchStaffInvite } from "@/lib/actions/branch-staff";
 import type { BranchStaffRow } from "@/lib/queries/branch-staff";
 import { InviteStaffModal } from "@/components/branch-staff/InviteStaffModal";
+import { errorMessage } from "@/lib/user-error";
 
 const ROLE_LABEL: Record<string, string> = { manager: "Manager", cashier: "Cashier", warehouse: "Warehouse" };
 const STATUS_LABEL: Record<string, string> = { invited: "Invited", awaiting_approval: "Awaiting approval", active: "Active" };
@@ -38,7 +39,7 @@ export function BranchStaffPanel({
       flash(successMessage);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Something went wrong.");
+      flash(errorMessage(err, "Something went wrong."));
     } finally {
       setBusyId(null);
     }

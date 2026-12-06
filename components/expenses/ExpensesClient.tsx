@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 const ExpenseModal = dynamic(() => import("@/components/expenses/ExpenseModal").then((m) => m.ExpenseModal));
 import type { ExpensesOverview, ExpenseRow } from "@/lib/queries/expenses";
 import type { WarehouseOption } from "@/lib/queries/products";
+import { errorMessage } from "@/lib/user-error";
 
 const CATEGORY_LABEL: Record<string, string> = {
   rent: "Rent",
@@ -62,7 +63,7 @@ export function ExpensesClient({ overview, warehouses }: { overview: ExpensesOve
         flash("Expense deleted");
         router.refresh();
       } catch (err) {
-        flash(err instanceof Error ? err.message : "Could not delete the expense.");
+        flash(errorMessage(err, "Could not delete the expense."));
       } finally {
         setBusyId(null);
       }

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { userError } from "@/lib/user-error";
 
 export interface SupplyRecordRow {
   id: string;
@@ -67,7 +68,7 @@ export async function getSupplyRecords(
   const { data, error, count } = await query.range(from, from + pageSize - 1);
   if (error) {
     console.error("[Inventra] getSupplyRecords failed:", error);
-    throw new Error("Could not load supply records.");
+    throw userError("Could not load supply records.");
   }
 
   const rows: SupplyRecordRow[] = (data ?? []).map((r) => ({

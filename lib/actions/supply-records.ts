@@ -6,19 +6,20 @@ import { logAudit } from "@/lib/actions/audit";
 import { notifyApprovers } from "@/lib/notifications-service";
 import type { SupplyRecordDetail } from "@/lib/queries/supply-records";
 import { getSupplyRecordDetail } from "@/lib/queries/supply-records";
+import { userError } from "@/lib/user-error";
 
 async function requireOrgId() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   return {
     supabase,
     orgId: profile.org_id as string,
@@ -34,7 +35,7 @@ async function requireOrgId() {
 // no-op, same convention as invoices.ts's requireManagerRole.
 function requireManagerRole(role: string) {
   if (!["owner", "admin", "manager"].includes(role)) {
-    throw new Error("Only an owner, admin, or manager can manage supply records.");
+    throw userError("Only an owner, admin, or manager can manage supply records.");
   }
 }
 
@@ -88,11 +89,11 @@ export async function createSupplyRecord(input: SupplyRecordInput): Promise<stri
   requireManagerRole(role);
 
   const supplierName = input.supplierName.trim();
-  if (!supplierName) throw new Error("Supplier name is required.");
-  if (input.items.length === 0) throw new Error("Add at least one product.");
+  if (!supplierName) throw userError("Supplier name is required.");
+  if (input.items.length === 0) throw userError("Add at least one product.");
   for (const item of input.items) {
-    if (item.quantity <= 0) throw new Error("Quantity must be greater than zero.");
-    if (item.unitCost < 0) throw new Error("Unit cost can't be negative.");
+    if (item.quantity <= 0) throw userError("Quantity must be greater than zero.");
+    if (item.unitCost < 0) throw userError("Unit cost can't be negative.");
   }
 
   const totalQuantity = input.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -122,7 +123,7 @@ export async function createSupplyRecord(input: SupplyRecordInput): Promise<stri
     .single();
   if (error || !record) {
     console.error("[Inventra] createSupplyRecord failed:", error);
-    throw new Error("Could not create the supply record.");
+    throw userError("Could not create the supply record.");
   }
 
   const { error: itemsError } = await supabase.from("supply_record_items").insert(
@@ -139,7 +140,7 @@ export async function createSupplyRecord(input: SupplyRecordInput): Promise<stri
     console.error("[Inventra] createSupplyRecord items failed:", itemsError);
     // The header row exists but with no items — surface a clear error;
     // it stays 'pending' (no stock impact) and is safe to delete/retry.
-    throw new Error("Could not save the supply's product lines. The record was created but is empty — please delete it and try again.");
+    throw userError("Could not save the supply's product lines. The record was created but is empty — please delete it and try again.");
   }
 
   revalidatePath("/inventory/supply-records");
@@ -170,15 +171,15 @@ export async function updateSupplyRecord(id: string, input: SupplyRecordInput): 
   requireManagerRole(role);
 
   const { data: existing } = await supabase.from("supply_records").select("status, reference_number").eq("id", id).eq("org_id", orgId).single();
-  if (!existing) throw new Error("Supply record not found.");
-  if (existing.status !== "pending") throw new Error("Only pending supplies can be edited.");
+  if (!existing) throw userError("Supply record not found.");
+  if (existing.status !== "pending") throw userError("Only pending supplies can be edited.");
 
   const supplierName = input.supplierName.trim();
-  if (!supplierName) throw new Error("Supplier name is required.");
-  if (input.items.length === 0) throw new Error("Add at least one product.");
+  if (!supplierName) throw userError("Supplier name is required.");
+  if (input.items.length === 0) throw userError("Add at least one product.");
   for (const item of input.items) {
-    if (item.quantity <= 0) throw new Error("Quantity must be greater than zero.");
-    if (item.unitCost < 0) throw new Error("Unit cost can't be negative.");
+    if (item.quantity <= 0) throw userError("Quantity must be greater than zero.");
+    if (item.unitCost < 0) throw userError("Unit cost can't be negative.");
   }
 
   const totalQuantity = input.items.reduce((sum, i) => sum + i.quantity, 0);
@@ -202,11 +203,11 @@ export async function updateSupplyRecord(id: string, input: SupplyRecordInput): 
     .eq("org_id", orgId);
   if (error) {
     console.error("[Inventra] updateSupplyRecord failed:", error);
-    throw new Error("Could not update this supply record.");
+    throw userError("Could not update this supply record.");
   }
 
   const { error: deleteError } = await supabase.from("supply_record_items").delete().eq("supply_record_id", id);
-  if (deleteError) throw new Error("Could not update this supply's product lines.");
+  if (deleteError) throw userError("Could not update this supply's product lines.");
   const { error: itemsError } = await supabase.from("supply_record_items").insert(
     input.items.map((i) => ({
       org_id: orgId,
@@ -217,7 +218,7 @@ export async function updateSupplyRecord(id: string, input: SupplyRecordInput): 
       line_total: i.quantity * i.unitCost,
     })),
   );
-  if (itemsError) throw new Error("Could not save this supply's product lines.");
+  if (itemsError) throw userError("Could not save this supply's product lines.");
 
   revalidatePath("/inventory/supply-records");
   revalidatePath(`/inventory/supply-records/${id}`);
@@ -253,9 +254,9 @@ export async function changeSupplyRecordStatus(id: string, newStatus: "received"
     .eq("id", id)
     .eq("org_id", orgId)
     .single();
-  if (!existing) throw new Error("Supply record not found.");
+  if (!existing) throw userError("Supply record not found.");
   if (!STATUS_TRANSITIONS[existing.status]?.includes(newStatus)) {
-    throw new Error(`Can't move a ${existing.status} supply to ${newStatus}.`);
+    throw userError(`Can't move a ${existing.status} supply to ${newStatus}.`);
   }
 
   const update: Record<string, unknown> = { status: newStatus };
@@ -273,7 +274,7 @@ export async function changeSupplyRecordStatus(id: string, newStatus: "received"
   const { error } = await supabase.from("supply_records").update(update).eq("id", id).eq("org_id", orgId);
   if (error) {
     console.error("[Inventra] changeSupplyRecordStatus failed:", error);
-    throw new Error("Could not update this supply's status.");
+    throw userError("Could not update this supply's status.");
   }
 
   revalidatePath("/inventory/supply-records");
@@ -312,15 +313,15 @@ export async function softDeleteSupplyRecord(id: string): Promise<void> {
   requireManagerRole(role);
 
   const { data: existing } = await supabase.from("supply_records").select("status, reference_number").eq("id", id).eq("org_id", orgId).single();
-  if (!existing) throw new Error("Supply record not found.");
+  if (!existing) throw userError("Supply record not found.");
   if (existing.status !== "pending" && existing.status !== "cancelled") {
-    throw new Error("Only pending or cancelled supplies can be deleted — cancel it first.");
+    throw userError("Only pending or cancelled supplies can be deleted — cancel it first.");
   }
 
   const { error } = await supabase.from("supply_records").update({ deleted_at: new Date().toISOString() }).eq("id", id).eq("org_id", orgId);
   if (error) {
     console.error("[Inventra] softDeleteSupplyRecord failed:", error);
-    throw new Error("Could not delete this supply record.");
+    throw userError("Could not delete this supply record.");
   }
 
   revalidatePath("/inventory/supply-records");

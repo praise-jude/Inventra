@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notifyApprovers } from "@/lib/notifications-service";
+import { userError } from "@/lib/user-error";
 
 export type ApprovalEntityType = "discount" | "void_sale" | "price_change";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled";
@@ -70,7 +71,7 @@ export async function createApprovalRequest(
     .single();
   if (error || !data) {
     console.error("[Inventra] createApprovalRequest failed:", error);
-    throw new Error("Could not submit this for approval.");
+    throw userError("Could not submit this for approval.");
   }
 
   await notifyApprovers(supabase, {

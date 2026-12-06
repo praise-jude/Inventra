@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { ExpenseCategory } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface ExpenseRow {
   id: string;
@@ -52,7 +53,7 @@ export async function getExpenseCategoryBreakdown(timezone: string): Promise<Exp
   const { data, error } = await supabase.from("expenses").select("category, amount").gte("incurred_at", since);
   if (error) {
     console.error("[Inventra] getExpenseCategoryBreakdown failed:", error);
-    throw new Error("Could not load expense breakdown.");
+    throw userError("Could not load expense breakdown.");
   }
 
   const totals = new Map<ExpenseCategory, number>();
@@ -85,7 +86,7 @@ export async function getExpensesOverview(timezone: string): Promise<ExpensesOve
     .order("incurred_at", { ascending: false });
   if (error) {
     console.error("[Inventra] getExpensesOverview failed:", error);
-    throw new Error("Could not load expenses.");
+    throw userError("Could not load expenses.");
   }
 
   const rows = data ?? [];

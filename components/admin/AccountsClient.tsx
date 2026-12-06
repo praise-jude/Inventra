@@ -6,6 +6,7 @@ import { useToast } from "@/components/app/ToastProvider";
 import { deleteOrganizations, setOrganizationSuspended } from "@/lib/actions/platform-admin";
 import type { AdminAccountRow } from "@/lib/queries/platform-analytics";
 import { shortDate } from "@/components/developers/shared";
+import { errorMessage } from "@/lib/user-error";
 
 export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
   const router = useRouter();
@@ -34,7 +35,7 @@ export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
       flash(on ? `${r.name} suspended.` : `${r.name} restored.`);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Something went wrong.");
+      flash(errorMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }
@@ -52,7 +53,7 @@ export function AccountsClient({ rows }: { rows: AdminAccountRow[] }) {
       setSelected(new Set());
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete.");
+      flash(errorMessage(err, "Could not delete."));
     } finally {
       setBusy(false);
     }

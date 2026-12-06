@@ -7,6 +7,7 @@ import { requirePermission } from "@/lib/permissions";
 import { orIlike } from "@/lib/postgrest-filter";
 import { checkAndSendStockAlerts } from "@/lib/slack-service";
 import type { AdjustmentType } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface ProductPickerRow {
   id: string;
@@ -34,7 +35,7 @@ export async function searchProductsForPicker(query: string, limit = 20): Promis
     .limit(limit);
   if (error) {
     console.error("[Inventra] searchProductsForPicker failed:", error);
-    throw new Error("Could not search products.");
+    throw userError("Could not search products.");
   }
   return (data ?? []).map((p) => ({ id: p.id, name: p.name, sku: p.sku, qty: p.qty_on_hand }));
 }
@@ -54,30 +55,30 @@ export async function createAdjustment(input: CreateAdjustmentInput) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   await requirePermission(supabase, "inventory", "create_movement");
 
-  if (!input.productId) throw new Error("Pick a product.");
+  if (!input.productId) throw userError("Pick a product.");
   if (!Number.isInteger(input.qtyDelta) || input.qtyDelta === 0) {
-    throw new Error("Quantity must be a non-zero whole number.");
+    throw userError("Quantity must be a non-zero whole number.");
   }
-  if (!input.reason.trim()) throw new Error("A reason is required for the audit trail.");
+  if (!input.reason.trim()) throw userError("A reason is required for the audit trail.");
 
   const { data: product } = await supabase
     .from("products")
     .select("name, warehouse_id, qty_on_hand, warehouses(name)")
     .eq("id", input.productId)
     .single();
-  if (!product) throw new Error("Product not found.");
+  if (!product) throw userError("Product not found.");
   if (product.qty_on_hand + input.qtyDelta < 0) {
-    throw new Error(`Stock can't go negative — only ${product.qty_on_hand} on hand.`);
+    throw userError(`Stock can't go negative — only ${product.qty_on_hand} on hand.`);
   }
 
   const { error } = await supabase.from("stock_movements").insert({

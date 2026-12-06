@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/actions/audit";
 import { createNotification } from "@/lib/notifications-service";
+import { userError } from "@/lib/user-error";
 import {
   resolveBranchStaffContext,
   inviteBranchStaffForContext,
@@ -36,7 +37,7 @@ export async function resendBranchStaffInvite(memberId: string) {
   const supabase = await createClient();
   const context = await resolveBranchStaffContext(supabase);
   const { data: member } = await supabase.from("profiles").select("first_name, last_name, email").eq("id", memberId).single();
-  if (!member) throw new Error("Member not found.");
+  if (!member) throw userError("Member not found.");
 
   await resendBranchStaffInviteForContext(supabase, context, memberId);
   revalidatePath("/settings/branches");
@@ -69,8 +70,8 @@ export async function approveBranchStaff(memberId: string) {
     .select("org_id, first_name, last_name, status")
     .eq("id", memberId)
     .single();
-  if (!member || member.org_id !== context.profile.org_id) throw new Error("Member not found.");
-  if (member.status !== "awaiting_approval") throw new Error("This member isn't awaiting approval.");
+  if (!member || member.org_id !== context.profile.org_id) throw userError("Member not found.");
+  if (member.status !== "awaiting_approval") throw userError("This member isn't awaiting approval.");
 
   const now = new Date().toISOString();
   const { error } = await supabase
@@ -78,7 +79,7 @@ export async function approveBranchStaff(memberId: string) {
     .update({ status: "active", approved_by: context.profile.id, approved_at: now })
     .eq("id", memberId)
     .eq("org_id", context.profile.org_id);
-  if (error) throw new Error("Could not approve this member — you may only approve staff in your own branch.");
+  if (error) throw userError("Could not approve this member — you may only approve staff in your own branch.");
 
   revalidatePath("/settings/branches");
 
@@ -115,8 +116,8 @@ export async function rejectBranchStaff(memberId: string, reason?: string) {
     .select("org_id, first_name, last_name, status")
     .eq("id", memberId)
     .single();
-  if (!member || member.org_id !== context.profile.org_id) throw new Error("Member not found.");
-  if (member.status !== "awaiting_approval") throw new Error("This member isn't awaiting approval.");
+  if (!member || member.org_id !== context.profile.org_id) throw userError("Member not found.");
+  if (member.status !== "awaiting_approval") throw userError("This member isn't awaiting approval.");
 
   const fullReason = reason?.trim() || "Not approved";
   const { error } = await supabase
@@ -124,7 +125,7 @@ export async function rejectBranchStaff(memberId: string, reason?: string) {
     .update({ rejected_at: new Date().toISOString(), rejected_reason: fullReason })
     .eq("id", memberId)
     .eq("org_id", context.profile.org_id);
-  if (error) throw new Error("Could not reject this member — you may only decide staff in your own branch.");
+  if (error) throw userError("Could not reject this member — you may only decide staff in your own branch.");
 
   revalidatePath("/settings/branches");
 
@@ -157,7 +158,7 @@ export async function removeBranchStaff(memberId: string) {
   const context = await resolveBranchStaffContext(supabase);
 
   const { data: member } = await supabase.from("profiles").select("org_id, first_name, last_name").eq("id", memberId).single();
-  if (!member || member.org_id !== context.profile.org_id) throw new Error("Member not found.");
+  if (!member || member.org_id !== context.profile.org_id) throw userError("Member not found.");
 
   await removeBranchStaffForContext(supabase, context, memberId);
   revalidatePath("/settings/branches");

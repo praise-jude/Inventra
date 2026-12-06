@@ -7,6 +7,7 @@ import { LEGACY_API_SCOPES, isLegacyScope, type ApiScope } from "@/lib/api-scope
 import { SERVICES, SERVICE_CATEGORIES, serviceByKey } from "@/lib/api-platform/catalog";
 import { useToast } from "@/components/app/ToastProvider";
 import { EnvBadge, shortDate } from "@/components/developers/shared";
+import { errorMessage } from "@/lib/user-error";
 
 const LEGACY_LABELS: Record<string, string> = {
   "products:read": "Read products",
@@ -44,7 +45,7 @@ export function ApiKeysClient({ initialKeys, canUseCoreData }: { initialKeys: Ap
       setShowForm(false);
       setKeys(await listApiKeys());
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not create the API key.");
+      flash(errorMessage(err, "Could not create the API key."));
     } finally {
       setCreating(false);
     }
@@ -57,7 +58,7 @@ export function ApiKeysClient({ initialKeys, canUseCoreData }: { initialKeys: Ap
       setKeys((prev) => prev.map((k) => (k.id === id ? { ...k, revokedAt: new Date().toISOString() } : k)));
       flash("API key revoked.");
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not revoke this key.");
+      flash(errorMessage(err, "Could not revoke this key."));
     }
   }
 

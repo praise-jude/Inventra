@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { USER_ERROR_PREFIX } from "@/lib/user-error";
 
 // Centralized Free/Premium plan-tier permission service. Separate from
 // lib/roles.ts's ADMIN_ROLES/MANAGER_ROLES (role-tier, e.g. "can a Cashier
@@ -162,5 +163,7 @@ export class UpgradeRequiredError extends Error {
   constructor(message = "This feature requires a Premium subscription.") {
     super(message);
     this.name = "UpgradeRequiredError";
+    // Keeps the message visible in production (see lib/user-error.ts).
+    (this as { digest?: string }).digest = `${USER_ERROR_PREFIX}${message}`;
   }
 }

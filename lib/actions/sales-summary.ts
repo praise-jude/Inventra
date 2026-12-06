@@ -3,6 +3,7 @@
 import { requireAdminProfile } from "@/lib/queries/session";
 import { canViewAuditLog } from "@/lib/entitlements";
 import { getDailySalesSummary, getSalesForDay, type DailySalesSummaryRow, type DaySaleRow } from "@/lib/queries/sales-summary";
+import { userError } from "@/lib/user-error";
 
 // Server Actions are directly callable regardless of which page rendered
 // the button that triggers them — the audit-log page's own
@@ -11,7 +12,7 @@ import { getDailySalesSummary, getSalesForDay, type DailySalesSummaryRow, type D
 // same reasoning as every other gated action in this codebase).
 async function requireAuditLogAccess(): Promise<void> {
   await requireAdminProfile();
-  if (!(await canViewAuditLog())) throw new Error("Viewing the audit log requires a Premium subscription.");
+  if (!(await canViewAuditLog())) throw userError("Viewing the audit log requires a Premium subscription.");
 }
 
 export async function fetchDailySalesSummary(from: string, to: string): Promise<DailySalesSummaryRow[]> {

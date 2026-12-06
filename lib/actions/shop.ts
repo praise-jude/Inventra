@@ -14,6 +14,7 @@ import { SHOP_ORDER_PURPOSE } from "@/lib/api-platform/billing";
 import { createSubaccount, initializeSplitTransaction, listBanks, paystackKeyFor, resolveAccount } from "@/lib/api-platform/providers/paystack-api";
 import { isEmail, maskId, normalizePhone, round2 } from "@/lib/api-platform/validate";
 import { SCAN_AND_GO_PREFIX } from "@/lib/scan-and-go";
+import { userError } from "@/lib/user-error";
 
 // ---------------------------------------------------------------------------
 // Customer checkout (public: no login). Prices and stock always come from
@@ -181,12 +182,12 @@ export async function listShopBanks() {
 
 export async function connectShopBank(input: { bankCode: string; accountNumber: string }): Promise<{ accountName: string }> {
   const { profile, org } = await requireAdminProfile();
-  if (!/^\d{10}$/.test(input.accountNumber)) throw new Error("Account number must be 10 digits.");
+  if (!/^\d{10}$/.test(input.accountNumber)) throw userError("Account number must be 10 digits.");
   const admin = createAdminClient();
   const { data: store } = await admin.from("storefronts").select("display_name").eq("org_id", org.id).maybeSingle();
-  if (!store) throw new Error("Save your shop details first.");
+  if (!store) throw userError("Save your shop details first.");
   const key = paystackKeyFor("live");
-  if (!key) throw new Error("Online payment isn't available yet.");
+  if (!key) throw userError("Online payment isn't available yet.");
 
   const resolved = await resolveAccount(key, input.accountNumber, input.bankCode);
   const sub = await createSubaccount(key, { businessName: store.display_name, bankCode: input.bankCode, accountNumber: input.accountNumber, email: profile.email });
@@ -201,7 +202,7 @@ export async function connectShopBank(input: { bankCode: string; accountNumber: 
       updated_at: new Date().toISOString(),
     })
     .eq("org_id", org.id);
-  if (error) throw new Error("Could not save your bank details.");
+  if (error) throw userError("Could not save your bank details.");
   await logAudit({
     orgId: org.id,
     actorId: profile.id,
@@ -221,18 +222,18 @@ export async function updateShopOrder(orderId: string, action: "mark_paid" | "fu
   const { org } = await requireAdminProfile();
   const admin = createAdminClient();
   const { data: order } = await admin.from("shop_orders").select("id, status").eq("org_id", org.id).eq("id", orderId).maybeSingle();
-  if (!order) throw new Error("Order not found.");
+  if (!order) throw userError("Order not found.");
 
   if (action === "mark_paid") {
-    if (order.status !== "pending") throw new Error("Only pending orders can be marked paid.");
+    if (order.status !== "pending") throw userError("Only pending orders can be marked paid.");
     const { error } = await admin.rpc("apply_shop_order", { p_order_id: order.id, p_payment_method: "bank_transfer" });
-    if (error) throw new Error("Could not record this order.");
+    if (error) throw userError("Could not record this order.");
   } else if (action === "fulfil") {
-    if (order.status !== "paid") throw new Error("Only paid orders can be fulfilled.");
+    if (order.status !== "paid") throw userError("Only paid orders can be fulfilled.");
     await admin.from("shop_orders").update({ status: "fulfilled" }).eq("id", order.id);
   } else {
     // Paid orders already became sales; reverse those from the Sales page.
-    if (order.status !== "pending") throw new Error("Only pending orders can be cancelled here.");
+    if (order.status !== "pending") throw userError("Only pending orders can be cancelled here.");
     await admin.from("shop_orders").update({ status: "cancelled" }).eq("id", order.id).eq("status", "pending");
   }
   revalidatePath("/online-shop");

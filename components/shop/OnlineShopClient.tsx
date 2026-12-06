@@ -7,6 +7,7 @@ import { connectShopBank, listShopBanks, saveStorefront, updateShopOrder } from 
 import { formatMoney } from "@/lib/currency";
 import { isScanAndGo } from "@/lib/scan-and-go";
 import { ScanGoSign } from "@/components/shop/ScanGoSign";
+import { errorMessage } from "@/lib/user-error";
 
 export interface ShopSettings {
   slug: string;
@@ -68,7 +69,7 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
       router.refresh();
       return true;
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Something went wrong.");
+      flash(errorMessage(err, "Something went wrong."));
       return false;
     } finally {
       setBusy(false);

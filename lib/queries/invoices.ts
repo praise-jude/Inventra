@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import type { CustomerInvoiceStatus } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface InvoiceRow {
   id: string;
@@ -46,7 +47,7 @@ export async function getInvoicesOverview(
   const { data: allForTotals, error: totalsError } = await supabase.from("customer_invoices").select("status, total");
   if (totalsError) {
     console.error("[Inventra] getInvoicesOverview (totals) failed:", totalsError);
-    throw new Error("Could not load invoices.");
+    throw userError("Could not load invoices.");
   }
   const totalsRows = allForTotals ?? [];
   const totalOutstanding = totalsRows
@@ -68,7 +69,7 @@ export async function getInvoicesOverview(
   const { data, error, count } = await query.range(from, to);
   if (error) {
     console.error("[Inventra] getInvoicesOverview (page) failed:", error);
-    throw new Error("Could not load invoices.");
+    throw userError("Could not load invoices.");
   }
 
   return {
@@ -139,7 +140,7 @@ export async function getInvoiceDetail(id: string): Promise<InvoiceDetail | null
     .order("id");
   if (itemsError) {
     console.error("[Inventra] getInvoiceDetail (items) failed:", itemsError);
-    throw new Error("Could not load this invoice's line items.");
+    throw userError("Could not load this invoice's line items.");
   }
 
   return {

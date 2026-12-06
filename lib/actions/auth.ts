@@ -11,6 +11,7 @@ import { siteUrl } from "@/lib/site-url";
 import { sendWelcomeEmail } from "@/lib/email";
 import { friendlyAuthErrorMessage, withAuthRetry } from "@/lib/network-retry";
 import { checkAndRecordRateLimit } from "@/lib/rate-limit";
+import { userError } from "@/lib/user-error";
 import {
   validateFullName,
   validateEmail,
@@ -285,21 +286,21 @@ export async function completeOnboarding(input: CompleteOnboardingInput) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, terms_accepted")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
 
   const isAdmin = profile.role === "owner" || profile.role === "admin";
   const wantsOrgUpdate = input.businessName || input.businessEmail || input.country || input.state;
 
   if (wantsOrgUpdate) {
-    if (!isAdmin) throw new Error("Only an owner or admin can complete the business profile.");
-    if (input.country && !isKnownCountry(input.country)) throw new Error("Select a valid country.");
+    if (!isAdmin) throw userError("Only an owner or admin can complete the business profile.");
+    if (input.country && !isKnownCountry(input.country)) throw userError("Select a valid country.");
 
     const patch: Record<string, string> = {};
     if (input.businessName?.trim()) patch.name = input.businessName.trim();
@@ -352,7 +353,7 @@ export async function acceptInviteTerms() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const ip = await clientIp();
   const { error } = await supabase

@@ -13,6 +13,7 @@ import {
   initializeTransaction,
 } from "@/lib/paystack";
 import type { Subscription } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export interface AdminBillingProfile {
   id: string;
@@ -36,16 +37,16 @@ export async function resolveAdminBillingContext(supabase: SupabaseClient): Prom
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, org_id, role, first_name, last_name, email")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin"].includes(profile.role)) {
-    throw new Error("Only an owner or admin can manage billing.");
+    throw userError("Only an owner or admin can manage billing.");
   }
 
   const { data: subscription } = await supabase
@@ -53,7 +54,7 @@ export async function resolveAdminBillingContext(supabase: SupabaseClient): Prom
     .select("*")
     .eq("org_id", profile.org_id)
     .single<Subscription>();
-  if (!subscription) throw new Error("No subscription found for this organization.");
+  if (!subscription) throw userError("No subscription found for this organization.");
 
   return { profile, subscription };
 }
@@ -79,7 +80,7 @@ export async function initiateAddCardForContext(
   planKey: "monthly" | "yearly",
 ): Promise<InitiateAddCardResult> {
   const plan = planByKey(planKey);
-  if (!plan || !plan.selectable) throw new Error("Invalid plan.");
+  if (!plan || !plan.selectable) throw userError("Invalid plan.");
 
   let customerCode = subscription.paystack_customer_code;
   if (!customerCode) {
@@ -128,7 +129,7 @@ export async function initiateAddCardForContext(
 
 function planCodeFor(interval: "monthly" | "yearly"): string {
   const code = interval === "monthly" ? process.env.PAYSTACK_PLAN_CODE_MONTHLY : process.env.PAYSTACK_PLAN_CODE_YEARLY;
-  if (!code) throw new Error(`Paystack plan code for ${interval} is not configured.`);
+  if (!code) throw userError(`Paystack plan code for ${interval} is not configured.`);
   return code;
 }
 
@@ -151,9 +152,9 @@ export async function changePlanForContext(
   planKey: "monthly" | "yearly",
 ): Promise<void> {
   const plan = planByKey(planKey);
-  if (!plan || !plan.selectable) throw new Error("Invalid plan.");
+  if (!plan || !plan.selectable) throw userError("Invalid plan.");
   if (!subscription.authorization_code || !subscription.paystack_customer_code) {
-    throw new Error("Add a payment method before choosing a plan.");
+    throw userError("Add a payment method before choosing a plan.");
   }
   if (subscription.plan_key === planKey) return;
 
@@ -288,7 +289,7 @@ export async function reactivateSubscriptionForContext(
   { profile, subscription }: AdminBillingContext,
 ): Promise<void> {
   if (!subscription.authorization_code || !subscription.paystack_customer_code) {
-    throw new Error("Add a payment method to reactivate your subscription.");
+    throw userError("Add a payment method to reactivate your subscription.");
   }
 
   const plan = planByKey(subscription.plan_key) ?? planByKey("monthly")!;
@@ -302,7 +303,7 @@ export async function reactivateSubscriptionForContext(
   });
 
   if (charge.status !== "success") {
-    throw new Error(charge.gateway_response || "Card charge failed — try updating your payment method.");
+    throw userError(charge.gateway_response || "Card charge failed — try updating your payment method.");
   }
 
   let subscriptionCode = subscription.paystack_subscription_code;

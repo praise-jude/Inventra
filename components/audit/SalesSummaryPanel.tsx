@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fetchDailySalesSummary, fetchSalesForDay } from "@/lib/actions/sales-summary";
 import type { DailySalesSummaryRow, DaySaleRow } from "@/lib/queries/sales-summary";
 import { useWorkspace } from "@/components/app/CurrencyProvider";
+import { errorMessage } from "@/lib/user-error";
 
 type Preset = "today" | "yesterday" | "7d" | "thisMonth" | "lastMonth" | "custom";
 
@@ -114,7 +115,7 @@ export function SalesSummaryPanel({
     try {
       setDailyRows(await fetchDailySalesSummary(from, to));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not load the sales summary.");
+      setError(errorMessage(err, "Could not load the sales summary."));
     } finally {
       setLoading(false);
     }

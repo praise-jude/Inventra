@@ -8,6 +8,7 @@ import type { DebtorRow } from "@/lib/queries/debtors";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
@@ -66,7 +67,7 @@ export function DebtorModal({ debtor, onClose }: { debtor?: DebtorRow; onClose: 
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the debtor.");
+      setError(errorMessage(err, "Could not save the debtor."));
     } finally {
       setSaving(false);
     }

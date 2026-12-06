@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { userError } from "@/lib/user-error";
 
 export interface ProductSearchResult {
   id: string;
@@ -37,7 +38,7 @@ export async function searchProductsForOrg(query: string, options: SearchProduct
   });
   if (error) {
     console.error("[Inventra] searchProductsForOrg failed:", error);
-    throw new Error("Search failed — please try again.");
+    throw userError("Search failed — please try again.");
   }
 
   const rows = (data ?? []) as unknown as {

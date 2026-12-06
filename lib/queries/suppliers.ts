@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { getSupplierSupplyStats, type SupplierSupplyStats } from "@/lib/queries/supply-records";
+import { userError } from "@/lib/user-error";
 
 export interface SupplierRow {
   id: string;
@@ -52,11 +53,11 @@ export async function getSuppliersPage(
   ]);
   if (supError) {
     console.error("[Inventra] getSuppliersPage (suppliers) failed:", supError);
-    throw new Error("Could not load suppliers.");
+    throw userError("Could not load suppliers.");
   }
   if (prodError) {
     console.error("[Inventra] getSuppliersPage (product counts) failed:", prodError);
-    throw new Error("Could not load suppliers.");
+    throw userError("Could not load suppliers.");
   }
 
   const countsBySupplier = new Map(
@@ -136,7 +137,7 @@ export async function getSupplierDetail(id: string): Promise<SupplierDetail | nu
     .is("archived_at", null);
   if (prodError) {
     console.error("[Inventra] getSupplierDetail (products) failed:", prodError);
-    throw new Error("Could not load this supplier's products.");
+    throw userError("Could not load this supplier's products.");
   }
 
   const productIds = (products ?? []).map((p) => p.id);
@@ -154,7 +155,7 @@ export async function getSupplierDetail(id: string): Promise<SupplierDetail | nu
       .limit(25);
     if (movError) {
       console.error("[Inventra] getSupplierDetail (stock_movements) failed:", movError);
-      throw new Error("Could not load this supplier's purchase history.");
+      throw userError("Could not load this supplier's purchase history.");
     }
     purchases = (movements ?? []).map((m) => {
       const unitPrice = m.unit_price !== null ? Number(m.unit_price) : (costById.get(m.product_id) ?? 0);

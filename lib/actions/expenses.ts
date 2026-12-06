@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { canAddExpense, UpgradeRequiredError } from "@/lib/entitlements";
 import { logAudit } from "@/lib/actions/audit";
+import { userError } from "@/lib/user-error";
 
 // Mirrors lib/actions/categories.ts's requireManagerOrgId, extended with
 // the actor fields logAudit needs (matches warehouses.ts/invoices.ts's
@@ -13,15 +14,15 @@ async function requireManagerOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin", "manager"].includes(profile.role)) {
-    throw new Error("Only an owner, admin, or manager can manage expenses.");
+    throw userError("Only an owner, admin, or manager can manage expenses.");
   }
   return {
     supabase,
@@ -45,7 +46,7 @@ export async function createExpense(input: ExpenseInput) {
   if (!(await canAddExpense())) {
     throw new UpgradeRequiredError("You've reached your Free Plan limit of 10 expenses. Upgrade to Premium for unlimited expenses.");
   }
-  if (input.amount <= 0) throw new Error("Amount must be greater than zero.");
+  if (input.amount <= 0) throw userError("Amount must be greater than zero.");
 
   const { data: expense, error } = await supabase
     .from("expenses")
@@ -61,7 +62,7 @@ export async function createExpense(input: ExpenseInput) {
     .single();
   if (error) {
     console.error("[Inventra] createExpense failed:", error);
-    throw new Error("Could not create the expense.");
+    throw userError("Could not create the expense.");
   }
   revalidatePath("/expenses");
   revalidatePath("/dashboard");
@@ -82,7 +83,7 @@ export async function createExpense(input: ExpenseInput) {
 
 export async function updateExpense(id: string, input: ExpenseInput) {
   const { supabase, orgId, userId, role, actorName } = await requireManagerOrgId();
-  if (input.amount <= 0) throw new Error("Amount must be greater than zero.");
+  if (input.amount <= 0) throw userError("Amount must be greater than zero.");
 
   const { data: before } = await supabase.from("expenses").select("category, amount, incurred_at, warehouse_id").eq("id", id).maybeSingle();
 
@@ -98,7 +99,7 @@ export async function updateExpense(id: string, input: ExpenseInput) {
     .eq("id", id);
   if (error) {
     console.error("[Inventra] updateExpense failed:", error);
-    throw new Error("Could not update the expense.");
+    throw userError("Could not update the expense.");
   }
   revalidatePath("/expenses");
   revalidatePath("/dashboard");
@@ -125,7 +126,7 @@ export async function deleteExpense(id: string) {
   const { error } = await supabase.from("expenses").delete().eq("id", id);
   if (error) {
     console.error("[Inventra] deleteExpense failed:", error);
-    throw new Error("Could not delete the expense.");
+    throw userError("Could not delete the expense.");
   }
   revalidatePath("/expenses");
   revalidatePath("/dashboard");

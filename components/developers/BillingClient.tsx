@@ -8,6 +8,7 @@ import type { AccountSummary } from "@/lib/api-platform/account";
 import type { WalletTxnRow } from "@/lib/queries/api-platform";
 import { useToast } from "@/components/app/ToastProvider";
 import { Panel, formatBytes, naira, shortDate } from "@/components/developers/shared";
+import { errorMessage } from "@/lib/user-error";
 
 export function BillingClient({ account, transactions }: { account: AccountSummary; transactions: WalletTxnRow[] }) {
   const flash = useToast();
@@ -21,7 +22,7 @@ export function BillingClient({ account, transactions }: { account: AccountSumma
       const { url } = await fn();
       window.location.assign(url);
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not start checkout.");
+      flash(errorMessage(err, "Could not start checkout."));
       setBusy(null);
     }
   }
@@ -34,7 +35,7 @@ export function BillingClient({ account, transactions }: { account: AccountSumma
       flash(next ? "Auto-renew is on." : "Auto-renew is off. Your plan ends at the end of this period.");
     } catch (err) {
       setAutoRenew(!next);
-      flash(err instanceof Error ? err.message : "Could not update auto-renew.");
+      flash(errorMessage(err, "Could not update auto-renew."));
     }
   }
 

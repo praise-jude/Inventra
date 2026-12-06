@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logAudit } from "@/lib/actions/audit";
 import { canManageStaffRoles, UpgradeRequiredError } from "@/lib/entitlements";
 import type { CustomizableRole } from "@/lib/permissions";
+import { userError } from "@/lib/user-error";
 
 // Roles are Admin-tier only to edit — role_permissions_write_admin RLS
 // already enforces this, but checking here first gives a clear error
@@ -14,15 +15,15 @@ async function requireAdminOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin"].includes(profile.role)) {
-    throw new Error("Only an owner or admin can manage role permissions.");
+    throw userError("Only an owner or admin can manage role permissions.");
   }
   return {
     supabase,
@@ -51,7 +52,7 @@ export async function updateRolePermission(role: CustomizableRole, module: strin
   );
   if (error) {
     console.error("[Inventra] updateRolePermission failed:", error);
-    throw new Error("Could not update this permission.");
+    throw userError("Could not update this permission.");
   }
   revalidatePath("/settings/roles");
 
@@ -80,7 +81,7 @@ export async function resetRolePermission(role: CustomizableRole, module: string
     .eq("action", action);
   if (error) {
     console.error("[Inventra] resetRolePermission failed:", error);
-    throw new Error("Could not reset this permission.");
+    throw userError("Could not reset this permission.");
   }
   revalidatePath("/settings/roles");
 

@@ -10,6 +10,7 @@ import type { SaleDetail } from "@/lib/queries/sales";
 import type { PaymentMethod } from "@/lib/supabase/database.types";
 import { ReceiptModal } from "@/components/sales/ReceiptModal";
 import { useEntitlementsContext } from "@/components/billing/EntitlementsProvider";
+import { errorMessage } from "@/lib/user-error";
 
 const SaleEditModal = dynamic(() => import("@/components/sales/SaleEditModal").then((m) => m.SaleEditModal));
 
@@ -50,7 +51,7 @@ export function SaleDetailSlideOver({
       onClose();
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete the sale.");
+      flash(errorMessage(err, "Could not delete the sale."));
     } finally {
       setBusy(false);
     }

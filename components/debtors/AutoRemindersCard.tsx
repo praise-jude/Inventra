@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useToast } from "@/components/app/ToastProvider";
 import { Button } from "@/components/ui/Button";
 import { saveAutoReminderSettings, type AutoReminderSettings } from "@/lib/actions/debt-reminders";
+import { errorMessage } from "@/lib/user-error";
 
 export function AutoRemindersCard({ initial }: { initial: AutoReminderSettings }) {
   const flash = useToast();
@@ -18,7 +19,7 @@ export function AutoRemindersCard({ initial }: { initial: AutoReminderSettings }
       flash(s.autoEnabled ? "Automatic reminders are on" : "Automatic reminders are off");
       setOpen(false);
     } catch (e) {
-      flash(e instanceof Error ? e.message : "Could not save.");
+      flash(errorMessage(e, "Could not save."));
     } finally {
       setBusy(false);
     }

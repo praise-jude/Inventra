@@ -4,6 +4,7 @@ import { formatMoney } from "@/lib/currency";
 import { sendOwnerEmail } from "@/lib/email";
 import { sendSms, termiiConfigured } from "@/lib/api-platform/providers/termii";
 import { createNotification } from "@/lib/notifications-service";
+import { userError } from "@/lib/user-error";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -126,7 +127,7 @@ export async function applyDebtPayment(admin: Admin, reference: string, amountKo
     .select("reference");
   if (!won?.length) return false;
   const { error } = await admin.from("debtor_payments").insert({ org_id: row.org_id, debtor_id: row.debtor_id, amount: row.amount, note: `Paid online (${reference})` });
-  if (error) throw new Error(`debtor_payments insert failed: ${error.message}`);
+  if (error) throw userError(`debtor_payments insert failed: ${error.message}`);
 
   const [{ data: debtor }, { data: org }, { data: staff }] = await Promise.all([
     admin.from("debtors").select("customer_name").eq("id", row.debtor_id).single(),

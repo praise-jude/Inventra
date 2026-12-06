@@ -10,6 +10,7 @@ import { fileExists, getSignedReadUrl, uploadFile } from "@/lib/google-cloud/sto
 import { invoicePdfStoragePath } from "@/lib/invoice-pdf-storage-path";
 import { getInvoiceDetail, type InvoiceDetail } from "@/lib/queries/invoices";
 import type { CustomerInvoiceStatus } from "@/lib/supabase/database.types";
+import { userError } from "@/lib/user-error";
 
 export async function fetchInvoiceDetail(id: string): Promise<InvoiceDetail | null> {
   return getInvoiceDetail(id);
@@ -20,13 +21,13 @@ async function requireOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   return {
     supabase,
     orgId: profile.org_id as string,
@@ -42,7 +43,7 @@ async function requireOrgId() {
 // RLS-denied no-op). Create is open to any org member, matching Sales.
 function requireManagerRole(role: string) {
   if (!["owner", "admin", "manager"].includes(role)) {
-    throw new Error("Only an owner, admin, or manager can manage this invoice.");
+    throw userError("Only an owner, admin, or manager can manage this invoice.");
   }
 }
 
@@ -71,8 +72,8 @@ export async function createInvoice(input: InvoiceInput): Promise<string> {
     throw new UpgradeRequiredError("You've reached your Free Plan limit of 10 invoices. Upgrade to Premium for unlimited invoices.");
   }
   const customerName = input.customerName.trim();
-  if (!customerName) throw new Error("Customer name is required.");
-  if (input.items.length === 0) throw new Error("Add at least one line item.");
+  if (!customerName) throw userError("Customer name is required.");
+  if (input.items.length === 0) throw userError("Add at least one line item.");
 
   const subtotal = input.items.reduce((sum, i) => sum + i.quantity * i.unitPrice, 0);
   const discountAmount = input.discountAmount ?? 0;
@@ -104,7 +105,7 @@ export async function createInvoice(input: InvoiceInput): Promise<string> {
     .single();
   if (error) {
     logError({ feature: "Invoices", action: "createInvoice" }, "invoice insert failed", error);
-    throw new Error("Could not create the invoice.");
+    throw userError("Could not create the invoice.");
   }
 
   const itemRows = input.items.map((i) => ({
@@ -119,7 +120,7 @@ export async function createInvoice(input: InvoiceInput): Promise<string> {
   const { error: itemsError } = await supabase.from("customer_invoice_items").insert(itemRows);
   if (itemsError) {
     logError({ feature: "Invoices", action: "createInvoice" }, "invoice items insert failed", itemsError);
-    throw new Error("The invoice was created, but its line items could not be saved.");
+    throw userError("The invoice was created, but its line items could not be saved.");
   }
 
   revalidatePath("/invoices");
@@ -146,7 +147,7 @@ export async function updateInvoiceStatus(id: string, status: CustomerInvoiceSta
   const { error } = await supabase.from("customer_invoices").update({ status }).eq("id", id);
   if (error) {
     logError({ feature: "Invoices", action: "updateInvoiceStatus" }, "invoice status update failed", error);
-    throw new Error("Could not update the invoice status.");
+    throw userError("Could not update the invoice status.");
   }
 
   revalidatePath("/invoices");
@@ -172,7 +173,7 @@ export async function deleteInvoice(id: string): Promise<void> {
   const { error } = await supabase.from("customer_invoices").delete().eq("id", id);
   if (error) {
     logError({ feature: "Invoices", action: "deleteInvoice" }, "invoice delete failed", error);
-    throw new Error("Could not delete the invoice.");
+    throw userError("Could not delete the invoice.");
   }
 
   revalidatePath("/invoices");
@@ -198,7 +199,7 @@ export async function deleteInvoice(id: string): Promise<void> {
 export async function archiveInvoicePdf(invoiceId: string, formData: FormData): Promise<void> {
   const { orgId } = await requireOrgId();
   const file = formData.get("file");
-  if (!(file instanceof Blob)) throw new Error("No file provided.");
+  if (!(file instanceof Blob)) throw userError("No file provided.");
 
   const buffer = Buffer.from(await file.arrayBuffer());
   await uploadFile({ path: invoicePdfStoragePath(orgId, invoiceId), data: buffer, contentType: "application/pdf" });

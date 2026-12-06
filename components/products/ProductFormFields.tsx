@@ -8,6 +8,7 @@ import { uploadProductImage } from "@/lib/actions/products";
 import { generateEan13 } from "@/lib/barcode";
 import { Field } from "@/components/ui/Field";
 import { BarcodePreview } from "@/components/products/BarcodePreview";
+import { errorMessage } from "@/lib/user-error";
 
 interface Option {
   id: string;
@@ -84,7 +85,7 @@ export function ProductFormFields({
       setAddingCategory(false);
       setNewCategoryName("");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not create the category.");
+      setFormError(errorMessage(err, "Could not create the category."));
     } finally {
       setSavingCategory(false);
     }
@@ -110,7 +111,7 @@ export function ProductFormFields({
       setAddingSupplier(false);
       setNewSupplierName("");
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not create the supplier.");
+      setFormError(errorMessage(err, "Could not create the supplier."));
     } finally {
       setSavingSupplier(false);
     }
@@ -127,7 +128,7 @@ export function ProductFormFields({
       const url = await uploadProductImage(fd);
       set("imageUrl", url);
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Could not upload the image.");
+      setFormError(errorMessage(err, "Could not upload the image."));
     } finally {
       setUploadingImage(false);
       e.target.value = "";

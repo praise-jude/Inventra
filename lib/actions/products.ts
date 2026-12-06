@@ -8,6 +8,7 @@ import { logError } from "@/lib/logger";
 import { requirePermission } from "@/lib/permissions";
 import { canAddProduct, canBulkImportExport, canDeleteProduct, canEditProduct, UpgradeRequiredError } from "@/lib/entitlements";
 import { createApprovalRequest, getApprovalSettings } from "@/lib/approval-service";
+import { userError } from "@/lib/user-error";
 import {
   getProductDetail,
   findProductIdByCode,
@@ -21,13 +22,13 @@ async function requireOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   return {
     supabase,
     orgId: profile.org_id as string,
@@ -69,7 +70,7 @@ export async function searchProductsForPicker(query: string, limit = 20): Promis
   });
   if (error) {
     console.error("[Inventra] searchProductsForPicker failed:", error);
-    throw new Error("Could not search products.");
+    throw userError("Could not search products.");
   }
   return (
     (data ?? []) as unknown as {
@@ -147,9 +148,9 @@ export async function createProduct(input: CreateProductInput) {
     .select("id")
     .single();
   if (error) {
-    if (error.code === "23505") throw new Error("A product with this SKU or barcode already exists.");
+    if (error.code === "23505") throw userError("A product with this SKU or barcode already exists.");
     logError({ feature: "Products", action: "createProduct" }, "product insert failed", error);
-    throw new Error("Could not create the product.");
+    throw userError("Could not create the product.");
   }
 
   if (input.openingQty > 0) {
@@ -168,7 +169,7 @@ export async function createProduct(input: CreateProductInput) {
       created_by: userId,
     });
     if (movementError) {
-      throw new Error("Product was created, but opening stock could not be recorded. Add it from the product page.");
+      throw userError("Product was created, but opening stock could not be recorded. Add it from the product page.");
     }
   }
 
@@ -262,15 +263,15 @@ export async function performUpdateProduct(
     .select("id")
     .maybeSingle();
   if (error) {
-    if (error.code === "23505") throw new Error("A product with this SKU or barcode already exists.");
+    if (error.code === "23505") throw userError("A product with this SKU or barcode already exists.");
     logError({ feature: "Products", action: "updateProduct" }, "product update failed", error);
-    throw new Error("Could not update the product.");
+    throw userError("Could not update the product.");
   }
   // A Postgres UPDATE that matches zero rows (wrong id, or blocked by RLS)
   // returns no error at all — without this check the caller would show a
   // false "Product updated" success while nothing changed in the database.
   if (!updated) {
-    throw new Error("Could not update the product — it may have been deleted or you no longer have access to it.");
+    throw userError("Could not update the product — it may have been deleted or you no longer have access to it.");
   }
 
   revalidatePath("/products");
@@ -292,7 +293,7 @@ export async function performUpdateProduct(
   });
 
   const fresh = await getProductDetail(id);
-  if (!fresh) throw new Error("Product updated, but could not reload its details.");
+  if (!fresh) throw userError("Product updated, but could not reload its details.");
   return fresh;
 }
 
@@ -309,8 +310,8 @@ export async function updateProduct(id: string, input: UpdateProductInput): Prom
   if (!(await canEditProduct())) throw new UpgradeRequiredError("Editing inventory requires a Premium subscription.");
   const name = input.name.trim();
   const sku = input.sku.trim();
-  if (!name) throw new Error("Product name is required.");
-  if (!sku) throw new Error("SKU is required.");
+  if (!name) throw userError("Product name is required.");
+  if (!sku) throw userError("SKU is required.");
 
   const { data: clash } = await supabase
     .from("products")
@@ -319,7 +320,7 @@ export async function updateProduct(id: string, input: UpdateProductInput): Prom
     .eq("sku", sku)
     .neq("id", id)
     .maybeSingle();
-  if (clash) throw new Error("Another product already uses this SKU.");
+  if (clash) throw userError("Another product already uses this SKU.");
 
   const { data: current } = await supabase.from("products").select("name, cost_price, sell_price").eq("id", id).maybeSingle();
 
@@ -363,7 +364,7 @@ export async function archiveProduct(id: string) {
     .select("id")
     .maybeSingle();
   if (error) throw error;
-  if (!archived) throw new Error("Could not archive the product — it may have been deleted or you no longer have access to it.");
+  if (!archived) throw userError("Could not archive the product — it may have been deleted or you no longer have access to it.");
   revalidatePath("/products");
   revalidatePath("/dashboard");
 
@@ -392,9 +393,9 @@ export async function setProductActive(id: string, isActive: boolean): Promise<P
     .maybeSingle();
   if (error) {
     logError({ feature: "Products", action: "setProductActive" }, "product active-flag update failed", error);
-    throw new Error("Could not update the product's status.");
+    throw userError("Could not update the product's status.");
   }
-  if (!updated) throw new Error("Could not update the product — it may have been deleted or you no longer have access to it.");
+  if (!updated) throw userError("Could not update the product — it may have been deleted or you no longer have access to it.");
 
   revalidatePath("/products");
   revalidatePath("/dashboard");
@@ -414,7 +415,7 @@ export async function setProductActive(id: string, isActive: boolean): Promise<P
   });
 
   const fresh = await getProductDetail(id);
-  if (!fresh) throw new Error("Product updated, but could not reload its details.");
+  if (!fresh) throw userError("Product updated, but could not reload its details.");
   return fresh;
 }
 
@@ -428,7 +429,7 @@ export async function deleteProduct(id: string) {
     .select("id", { count: "exact", head: true })
     .eq("product_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error("This product has stock/sale history — use Archive instead to keep its records intact.");
+    throw userError("This product has stock/sale history — use Archive instead to keep its records intact.");
   }
 
   const { data: product } = await supabase.from("products").select("name").eq("id", id).maybeSingle();
@@ -442,9 +443,9 @@ export async function deleteProduct(id: string) {
     .maybeSingle();
   if (error) {
     logError({ feature: "Products", action: "deleteProduct" }, "product delete failed", error);
-    throw new Error("Could not delete the product.");
+    throw userError("Could not delete the product.");
   }
-  if (!deleted) throw new Error("Could not delete the product — it may have already been removed.");
+  if (!deleted) throw userError("Could not delete the product — it may have already been removed.");
   revalidatePath("/products");
   revalidatePath("/dashboard");
 
@@ -534,13 +535,13 @@ export async function uploadProductImage(formData: FormData) {
     supabase.rpc("has_permission", { p_module: "inventory", p_action: "edit" }),
   ]);
   if (!canCreate && !canEdit) {
-    throw new Error("You don't have permission to do that.");
+    throw userError("You don't have permission to do that.");
   }
 
   const file = formData.get("file");
-  if (!(file instanceof File)) throw new Error("No file provided.");
-  if (!file.type.startsWith("image/")) throw new Error("Only image files are allowed.");
-  if (file.size > 5 * 1024 * 1024) throw new Error("Image must be under 5MB.");
+  if (!(file instanceof File)) throw userError("No file provided.");
+  if (!file.type.startsWith("image/")) throw userError("Only image files are allowed.");
+  if (file.size > 5 * 1024 * 1024) throw userError("Image must be under 5MB.");
 
   const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
   const path = `${orgId}/${crypto.randomUUID()}.${ext}`;
@@ -551,7 +552,7 @@ export async function uploadProductImage(formData: FormData) {
   });
   if (error) {
     logError({ feature: "Products", action: "uploadProductImage" }, "product image upload failed", error);
-    throw new Error("Could not upload the image.");
+    throw userError("Could not upload the image.");
   }
 
   const { data } = supabase.storage.from("product-images").getPublicUrl(path);
@@ -631,14 +632,14 @@ export async function importProductsCsv(rows: ImportProductRow[]): Promise<Impor
     try {
       const name = row.name?.trim();
       const sku = row.sku?.trim();
-      if (!name) throw new Error("Missing product name.");
-      if (!sku) throw new Error("Missing SKU.");
+      if (!name) throw userError("Missing product name.");
+      if (!sku) throw userError("Missing SKU.");
 
       const costPrice = row.cost_price ? Number(row.cost_price) : 0;
       const sellPrice = row.sell_price ? Number(row.sell_price) : 0;
       const reorderLevel = row.reorder_level ? Number(row.reorder_level) : 0;
       if ([costPrice, sellPrice, reorderLevel].some((n) => Number.isNaN(n))) {
-        throw new Error("Cost price, sell price, and reorder level must be numbers.");
+        throw userError("Cost price, sell price, and reorder level must be numbers.");
       }
 
       const categoryId = await resolveCategoryId(row.category);
@@ -704,7 +705,7 @@ export async function importProductsCsv(rows: ImportProductRow[]): Promise<Impor
             reason: "CSV import — opening stock",
             created_by: userId,
           });
-          if (movementError) throw new Error("Product created, but opening stock could not be recorded.");
+          if (movementError) throw userError("Product created, but opening stock could not be recorded.");
         }
         result.created++;
       }

@@ -6,6 +6,7 @@ import { useToast } from "@/components/app/ToastProvider";
 import { createCategory, updateCategory } from "@/lib/actions/categories";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface Props {
   category?: { id: string; name: string; emoji: string | null };
@@ -35,7 +36,7 @@ export function CategoryModal({ category, onClose }: Props) {
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the category.");
+      setError(errorMessage(err, "Could not save the category."));
     } finally {
       setSaving(false);
     }

@@ -6,6 +6,7 @@ import { useToast } from "@/components/app/ToastProvider";
 import { updateApprovalSettings, type ApprovalSettingsInput } from "@/lib/actions/settings";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 function Toggle({ checked, onChange, onLabel, offLabel }: { checked: boolean; onChange: () => void; onLabel: string; offLabel: string }) {
   return (
@@ -51,7 +52,7 @@ export function ApprovalSettingsForm(props: {
       flash("Approval settings saved");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not save approval settings.");
+      flash(errorMessage(err, "Could not save approval settings."));
     } finally {
       setSaving(false);
     }

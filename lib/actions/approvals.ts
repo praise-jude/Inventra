@@ -8,21 +8,22 @@ import { createNotification } from "@/lib/notifications-service";
 import { performRecordSale, performDeleteSale, type RecordSaleInput } from "@/lib/actions/sales";
 import { performUpdateProduct, type UpdateProductInput } from "@/lib/actions/products";
 import type { ApprovalRequestRow } from "@/lib/approval-service";
+import { userError } from "@/lib/user-error";
 
 async function requireApproverCtx() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin", "manager"].includes(profile.role)) {
-    throw new Error("Only a manager or admin can decide approval requests.");
+    throw userError("Only a manager or admin can decide approval requests.");
   }
   return {
     supabase,
@@ -35,7 +36,7 @@ async function requireApproverCtx() {
 
 async function loadRequesterCtx(supabase: SupabaseClient, requestedBy: string, orgId: string) {
   const { data: profile } = await supabase.from("profiles").select("role, first_name, last_name").eq("id", requestedBy).single();
-  if (!profile) throw new Error("The original requester's profile could not be found.");
+  if (!profile) throw userError("The original requester's profile could not be found.");
   return { orgId, userId: requestedBy, role: profile.role as string, actorName: `${profile.first_name} ${profile.last_name}` };
 }
 
@@ -101,12 +102,12 @@ export async function cancelApprovalRequest(requestId: string): Promise<void> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const { error } = await supabase.from("approval_requests").update({ status: "cancelled" }).eq("id", requestId).eq("requested_by", user.id);
   if (error) {
     console.error("[Inventra] cancelApprovalRequest failed:", error);
-    throw new Error("Could not cancel this request.");
+    throw userError("Could not cancel this request.");
   }
   revalidatePath("/approvals");
 }
@@ -115,9 +116,9 @@ export async function decideApprovalRequest(requestId: string, decision: "approv
   const { supabase, orgId, userId, role, actorName } = await requireApproverCtx();
 
   const { data: requestRow, error: fetchError } = await supabase.from("approval_requests").select("*").eq("id", requestId).single();
-  if (fetchError || !requestRow) throw new Error("Approval request not found.");
+  if (fetchError || !requestRow) throw userError("Approval request not found.");
   const request = requestRow as ApprovalRequestRow;
-  if (request.status !== "pending") throw new Error("This request has already been decided.");
+  if (request.status !== "pending") throw userError("This request has already been decided.");
 
   if (decision === "rejected") {
     const { error } = await supabase
@@ -126,7 +127,7 @@ export async function decideApprovalRequest(requestId: string, decision: "approv
       .eq("id", requestId);
     if (error) {
       console.error("[Inventra] decideApprovalRequest (reject) failed:", error);
-      throw new Error("Could not reject this request.");
+      throw userError("Could not reject this request.");
     }
     await notifyRequester(supabase, request, "rejected", rejectReason);
     await logAudit({
@@ -164,7 +165,7 @@ export async function decideApprovalRequest(requestId: string, decision: "approv
     const { productId, input } = request.payload as { productId: string; input: UpdateProductInput };
     await performUpdateProduct(supabase, requesterCtx, productId, input);
   } else {
-    throw new Error(`Unknown approval entity type: ${request.entity_type}`);
+    throw userError(`Unknown approval entity type: ${request.entity_type}`);
   }
 
   const { error: approveError } = await supabase
@@ -173,7 +174,7 @@ export async function decideApprovalRequest(requestId: string, decision: "approv
     .eq("id", requestId);
   if (approveError) {
     console.error("[Inventra] decideApprovalRequest (mark approved) failed:", approveError);
-    throw new Error("The change was applied, but the request couldn't be marked approved. Please refresh.");
+    throw userError("The change was applied, but the request couldn't be marked approved. Please refresh.");
   }
 
   await notifyRequester(supabase, request, "approved");

@@ -9,6 +9,7 @@ import { fetchInvoiceDetail } from "@/lib/actions/invoices";
 import { Table, type TableColumn } from "@/components/ui/Table";
 import { EmptyState } from "@/components/ui/EmptyState";
 import type { InvoicesOverview, InvoiceRow, InvoiceDetail, InvoiceProductOption } from "@/lib/queries/invoices";
+import { errorMessage } from "@/lib/user-error";
 
 const InvoiceModal = dynamic(() => import("@/components/invoices/InvoiceModal").then((m) => m.InvoiceModal));
 const InvoiceDetailSlideOver = dynamic(() =>
@@ -92,7 +93,7 @@ export function InvoicesClient({
       const d = await fetchInvoiceDetail(id);
       if (d) setDetail(d);
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not load the invoice.");
+      flash(errorMessage(err, "Could not load the invoice."));
     }
   }
 

@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { userError } from "@/lib/user-error";
 
 export type CashRegisterStatus = "open" | "closed";
 
@@ -87,7 +88,7 @@ export async function getTodaysCashRegister(warehouseId: string): Promise<Todays
     .maybeSingle();
   if (error) {
     console.error("[Inventra] getTodaysCashRegister failed:", error);
-    throw new Error("Could not load today's cash register.");
+    throw userError("Could not load today's cash register.");
   }
 
   const register = data ? mapRow(data) : null;
@@ -135,7 +136,7 @@ export async function getCashRegisterHistory(warehouseId: string, from: string, 
     .limit(200);
   if (error) {
     console.error("[Inventra] getCashRegisterHistory failed:", error);
-    throw new Error("Could not load cash register history.");
+    throw userError("Could not load cash register history.");
   }
   return (data ?? []).map(mapRow);
 }

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADMIN_ROLES, MANAGER_ROLES } from "@/lib/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/site-url";
+import { userError } from "@/lib/user-error";
 
 // Branch Staff: the narrower, branch-scoped replacement for the old Team
 // Management invite flow (removed entirely in favor of branch-code
@@ -51,17 +52,17 @@ export async function resolveBranchStaffContext(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, org_id, role, branch_id, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   const allowedRoles = opts.allowManager ? MANAGER_ROLES : ADMIN_ROLES;
   if (!allowedRoles.includes(profile.role)) {
-    throw new Error("Only an owner, admin, or manager can manage branch staff.");
+    throw userError("Only an owner, admin, or manager can manage branch staff.");
   }
   return {
     profile: { id: profile.id, org_id: profile.org_id, role: profile.role, branch_id: profile.branch_id },
@@ -86,19 +87,19 @@ export async function inviteBranchStaffForContext(
   { profile, actorRole }: BranchStaffContext,
   input: InviteBranchStaffInput,
 ): Promise<void> {
-  if (!input.branchId) throw new Error("Pick a branch for this member.");
+  if (!input.branchId) throw userError("Pick a branch for this member.");
   if (actorRole === "manager") {
     if (!MANAGER_INVITABLE_ROLES.includes(input.role)) {
-      throw new Error("Managers can only invite Cashier or Warehouse staff.");
+      throw userError("Managers can only invite Cashier or Warehouse staff.");
     }
     if (!profile.branch_id || profile.branch_id !== input.branchId) {
-      throw new Error("You can only invite staff to your own branch.");
+      throw userError("You can only invite staff to your own branch.");
     }
   } else if (!ADMIN_INVITABLE_ROLES.includes(input.role)) {
-    throw new Error("That role can't be invited here.");
+    throw userError("That role can't be invited here.");
   }
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error(
+    throw userError(
       "Invites need the SUPABASE_SERVICE_ROLE_KEY server secret — add it to the deployment's environment (Supabase dashboard → Project Settings → API).",
     );
   }
@@ -132,9 +133,9 @@ export async function inviteBranchStaffForContext(
     // email already has an account somewhere (this org or another one),
     // so no amount of retrying will make inviteUserByEmail succeed.
     if (error.code === "email_exists") {
-      throw new Error("This email is already registered to an account and can't be invited here.");
+      throw userError("This email is already registered to an account and can't be invited here.");
     }
-    throw new Error("Could not send the invite email. Please try again in a moment.");
+    throw userError("Could not send the invite email. Please try again in a moment.");
   }
 }
 
@@ -151,11 +152,11 @@ export async function resendBranchStaffInviteForContext(
     .eq("id", memberId)
     .eq("org_id", profile.org_id)
     .single();
-  if (!member) throw new Error("Member not found.");
-  if (member.status !== "invited") throw new Error("This member has already accepted their invite.");
+  if (!member) throw userError("Member not found.");
+  if (member.status !== "invited") throw userError("This member has already accepted their invite.");
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("Invites need the SUPABASE_SERVICE_ROLE_KEY server secret configured.");
+    throw userError("Invites need the SUPABASE_SERVICE_ROLE_KEY server secret configured.");
   }
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.inviteUserByEmail(member.email, {
@@ -171,9 +172,9 @@ export async function resendBranchStaffInviteForContext(
     // "already registered" rather than actually resending, so retrying
     // this action specifically will never succeed.
     if (error.code === "email_exists") {
-      throw new Error("Could not resend — this invite is still pending. Ask them to check their email (including spam), or remove and re-invite if the link expired.");
+      throw userError("Could not resend — this invite is still pending. Ask them to check their email (including spam), or remove and re-invite if the link expired.");
     }
-    throw new Error("Could not resend the invite email. Please try again in a moment.");
+    throw userError("Could not resend the invite email. Please try again in a moment.");
   }
 }
 
@@ -185,14 +186,14 @@ export async function removeBranchStaffForContext(
   { profile }: BranchStaffContext,
   memberId: string,
 ): Promise<void> {
-  if (memberId === profile.id) throw new Error("You can't remove your own account.");
+  if (memberId === profile.id) throw userError("You can't remove your own account.");
 
   const { data: member } = await supabase.from("profiles").select("org_id, role").eq("id", memberId).single();
-  if (!member || member.org_id !== profile.org_id) throw new Error("Member not found.");
-  if (member.role === "owner") throw new Error("Owners can't be removed here.");
+  if (!member || member.org_id !== profile.org_id) throw userError("Member not found.");
+  if (member.role === "owner") throw userError("Owners can't be removed here.");
 
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    throw new Error("Removing staff needs the SUPABASE_SERVICE_ROLE_KEY server secret configured.");
+    throw userError("Removing staff needs the SUPABASE_SERVICE_ROLE_KEY server secret configured.");
   }
   const admin = createAdminClient();
   const { error } = await admin.auth.admin.deleteUser(memberId);
@@ -203,8 +204,8 @@ export async function removeBranchStaffForContext(
     // rejected — worth telling the caller retrying might actually work,
     // unlike the email_exists cases above.
     if (error.name === "AuthRetryableFetchError") {
-      throw new Error("Could not reach the server to remove this member. Please try again in a moment.");
+      throw userError("Could not reach the server to remove this member. Please try again in a moment.");
     }
-    throw new Error("Could not remove this member.");
+    throw userError("Could not remove this member.");
   }
 }

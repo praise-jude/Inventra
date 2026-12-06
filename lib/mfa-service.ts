@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { generateRecoveryCodes, hashRecoveryCode, verifyRecoveryCodeHash } from "@/lib/mfa";
 import { sendMfaEnabledEmail, sendMfaDisabledEmail, sendRecoveryCodeUsedEmail } from "@/lib/email";
+import { userError } from "@/lib/user-error";
 
 const RECOVERY_RATE_LIMIT_WINDOW_MINUTES = 15;
 const RECOVERY_RATE_LIMIT_MAX_ATTEMPTS = 5;
@@ -41,7 +42,7 @@ export async function generateAndStoreRecoveryCodesForContext(supabase: Supabase
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const codes = generateRecoveryCodes(10);
   const admin = createAdminClient();
@@ -62,10 +63,10 @@ export async function verifyRecoveryCodeForContext(supabase: SupabaseClient, cod
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
 
   const allowed = await checkAndRecordRecoveryAttempt(user.id);
-  if (!allowed) throw new Error("Too many attempts. Please wait a few minutes and try again.");
+  if (!allowed) throw userError("Too many attempts. Please wait a few minutes and try again.");
 
   const admin = createAdminClient();
   const { data: candidates } = await admin
@@ -116,14 +117,14 @@ export async function disableMfaWithPasswordForContext(supabase: SupabaseClient,
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user?.email) throw new Error("Not authenticated");
+  if (!user?.email) throw userError("Not authenticated");
 
   const { error: pwError } = await supabase.auth.signInWithPassword({ email: user.email, password: input.password });
-  if (pwError) throw new Error("Incorrect password.");
+  if (pwError) throw userError("Incorrect password.");
 
   const { data: factors } = await supabase.auth.mfa.listFactors();
   const totpFactor = factors?.totp?.[0];
-  if (!totpFactor) throw new Error("MFA is not enabled.");
+  if (!totpFactor) throw userError("MFA is not enabled.");
 
   let verified = false;
   const code = input.code.trim();
@@ -137,7 +138,7 @@ export async function disableMfaWithPasswordForContext(supabase: SupabaseClient,
   if (!verified) {
     verified = await verifyRecoveryCodeForContext(supabase, code);
   }
-  if (!verified) throw new Error("Invalid authentication code.");
+  if (!verified) throw userError("Invalid authentication code.");
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -145,7 +146,7 @@ export async function disableMfaWithPasswordForContext(supabase: SupabaseClient,
     method: "DELETE",
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
   });
-  if (!res.ok) throw new Error("Could not disable MFA. Please try again.");
+  if (!res.ok) throw userError("Could not disable MFA. Please try again.");
 
   const admin = createAdminClient();
   await admin.from("mfa_recovery_codes").delete().eq("user_id", user.id);

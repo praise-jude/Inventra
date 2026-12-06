@@ -7,6 +7,7 @@ import { canManageBranches, canTransferProduct, UpgradeRequiredError } from "@/l
 import { logAudit } from "@/lib/actions/audit";
 import { logError } from "@/lib/logger";
 import { getProductsInWarehouse, type WarehouseProductOption } from "@/lib/queries/inventory";
+import { userError } from "@/lib/user-error";
 
 export async function fetchProductsInWarehouse(warehouseId: string): Promise<WarehouseProductOption[]> {
   return getProductsInWarehouse(warehouseId);
@@ -21,15 +22,15 @@ async function requireAdminOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!isAdminRole(profile.role)) {
-    throw new Error("Only an owner or admin can manage branches.");
+    throw userError("Only an owner or admin can manage branches.");
   }
   return {
     supabase,
@@ -48,15 +49,15 @@ async function requireManagerOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase
     .from("profiles")
     .select("org_id, role, first_name, last_name")
     .eq("id", user.id)
     .single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!isManagerRole(profile.role)) {
-    throw new Error("Only an owner, admin, or manager can transfer stock.");
+    throw userError("Only an owner, admin, or manager can transfer stock.");
   }
   return {
     supabase,
@@ -93,7 +94,7 @@ export async function createWarehouse(input: WarehouseInput) {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
   if (!(await canManageBranches())) throw new UpgradeRequiredError("Managing branches requires a Premium subscription.");
   const values = normalize(input);
-  if (!values.name) throw new Error("Branch name is required.");
+  if (!values.name) throw userError("Branch name is required.");
 
   const { data, error } = await supabase
     .from("warehouses")
@@ -102,7 +103,7 @@ export async function createWarehouse(input: WarehouseInput) {
     .single();
   if (error) {
     logError({ feature: "Branches", action: "createWarehouse" }, "branch insert failed", error);
-    throw new Error("Could not create the branch.");
+    throw userError("Could not create the branch.");
   }
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
@@ -130,14 +131,14 @@ export async function updateWarehouse(id: string, input: WarehouseInput) {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
   if (!(await canManageBranches())) throw new UpgradeRequiredError("Managing branches requires a Premium subscription.");
   const values = normalize(input);
-  if (!values.name) throw new Error("Branch name is required.");
+  if (!values.name) throw userError("Branch name is required.");
 
   const { data: before } = await supabase.from("warehouses").select("name, address, phone, capacity").eq("id", id).maybeSingle();
 
   const { error } = await supabase.from("warehouses").update(values).eq("id", id);
   if (error) {
     logError({ feature: "Branches", action: "updateWarehouse" }, "branch update failed", error);
-    throw new Error("Could not update the branch.");
+    throw userError("Could not update the branch.");
   }
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
@@ -166,7 +167,7 @@ export async function archiveWarehouse(id: string) {
   const { error } = await supabase.from("warehouses").update({ status: "inactive" }).eq("id", id);
   if (error) {
     logError({ feature: "Branches", action: "archiveWarehouse" }, "branch archive failed", error);
-    throw new Error("Could not archive the branch.");
+    throw userError("Could not archive the branch.");
   }
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
@@ -195,7 +196,7 @@ export async function reactivateWarehouse(id: string) {
   const { error } = await supabase.from("warehouses").update({ status: "active" }).eq("id", id);
   if (error) {
     logError({ feature: "Branches", action: "reactivateWarehouse" }, "branch reactivate failed", error);
-    throw new Error("Could not reactivate the branch.");
+    throw userError("Could not reactivate the branch.");
   }
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
@@ -223,7 +224,7 @@ export async function deleteWarehouse(id: string) {
 
   const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("warehouse_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error(`${count} product${count === 1 ? "" : "s"} still assigned to this branch — reassign or transfer them first.`);
+    throw userError(`${count} product${count === 1 ? "" : "s"} still assigned to this branch — reassign or transfer them first.`);
   }
 
   const { error } = await supabase.from("warehouses").delete().eq("id", id);
@@ -235,9 +236,9 @@ export async function deleteWarehouse(id: string) {
     // this is the actual backstop rather than a fixed table list that would
     // drift every time a new table gets warehouse_id.
     if (error.code === "23503") {
-      throw new Error("This branch has sales, stock, or expense history tied to it and can't be deleted — archive it instead.");
+      throw userError("This branch has sales, stock, or expense history tied to it and can't be deleted — archive it instead.");
     }
-    throw new Error("Could not delete the branch.");
+    throw userError("Could not delete the branch.");
   }
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
@@ -255,8 +256,8 @@ export async function transferWarehouseStock(productId: string, toWarehouseId: s
     .eq("org_id", orgId)
     .maybeSingle();
   if (productError) throw productError;
-  if (!product) throw new Error("Product not found.");
-  if (product.warehouse_id === toWarehouseId) throw new Error("Product is already in that warehouse.");
+  if (!product) throw userError("Product not found.");
+  if (product.warehouse_id === toWarehouseId) throw userError("Product is already in that warehouse.");
 
   const { data: toWarehouse } = await supabase.from("warehouses").select("name").eq("id", toWarehouseId).maybeSingle();
 
@@ -267,7 +268,7 @@ export async function transferWarehouseStock(productId: string, toWarehouseId: s
     .eq("org_id", orgId);
   if (updateError) {
     logError({ feature: "Inventory", action: "transferWarehouseStock" }, "product warehouse update failed", updateError);
-    throw new Error("Could not transfer the product.");
+    throw userError("Could not transfer the product.");
   }
 
   const { error: movementError } = await supabase.from("stock_movements").insert({
@@ -281,7 +282,7 @@ export async function transferWarehouseStock(productId: string, toWarehouseId: s
   });
   if (movementError) {
     logError({ feature: "Inventory", action: "transferWarehouseStock" }, "movement insert failed", movementError);
-    throw new Error("Product was moved, but the audit log entry could not be recorded.");
+    throw userError("Product was moved, but the audit log entry could not be recorded.");
   }
 
   revalidatePath("/inventory/warehouses");
@@ -318,18 +319,18 @@ export async function generateBranchCode(warehouseId: string): Promise<BranchCod
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
 
   const { data: warehouse } = await supabase.from("warehouses").select("name").eq("id", warehouseId).eq("org_id", orgId).maybeSingle();
-  if (!warehouse) throw new Error("Branch not found.");
+  if (!warehouse) throw userError("Branch not found.");
 
   const { data: codeData, error: codeError } = await supabase.rpc("generate_branch_code");
   if (codeError || !codeData) {
     logError({ feature: "Branches", action: "generateBranchCode" }, "generate_branch_code RPC failed", codeError);
-    throw new Error("Could not generate a signup code.");
+    throw userError("Could not generate a signup code.");
   }
 
   const { error } = await supabase.from("warehouses").update({ branch_code: codeData }).eq("id", warehouseId).eq("org_id", orgId);
   if (error) {
     logError({ feature: "Branches", action: "generateBranchCode" }, "branch_code update failed", error);
-    throw new Error("Could not save the signup code.");
+    throw userError("Could not save the signup code.");
   }
   revalidatePath("/settings/branches");
   revalidatePath("/inventory/warehouses");
@@ -360,7 +361,7 @@ export async function revokeBranchCode(warehouseId: string): Promise<void> {
   const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
 
   const { data: warehouse } = await supabase.from("warehouses").select("name").eq("id", warehouseId).eq("org_id", orgId).maybeSingle();
-  if (!warehouse) throw new Error("Branch not found.");
+  if (!warehouse) throw userError("Branch not found.");
 
   const { error } = await supabase
     .from("warehouses")
@@ -369,7 +370,7 @@ export async function revokeBranchCode(warehouseId: string): Promise<void> {
     .eq("org_id", orgId);
   if (error) {
     logError({ feature: "Branches", action: "revokeBranchCode" }, "branch_code clear failed", error);
-    throw new Error("Could not revoke the signup code.");
+    throw userError("Could not revoke the signup code.");
   }
   revalidatePath("/settings/branches");
   revalidatePath("/inventory/warehouses");

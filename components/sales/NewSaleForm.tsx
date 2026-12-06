@@ -15,6 +15,7 @@ import { PendingApprovalWait } from "@/components/sales/PendingApprovalWait";
 import { TransferWaitModal } from "@/components/sales/TransferWaitModal";
 import { attachTransferToSale, type TransferAccount } from "@/lib/actions/transfers";
 import type { IncomingTransfer } from "@/lib/transfers";
+import { errorMessage } from "@/lib/user-error";
 
 const BarcodeScannerModal = dynamic(() =>
   import("@/components/products/BarcodeScannerModal").then((m) => m.BarcodeScannerModal),
@@ -165,7 +166,7 @@ export function NewSaleForm({
       router.refresh();
       setReceiptSaleId(result.saleId ?? null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not record the sale.");
+      setError(errorMessage(err, "Could not record the sale."));
     } finally {
       setSaving(false);
     }

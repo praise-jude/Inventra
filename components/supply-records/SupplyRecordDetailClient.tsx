@@ -8,6 +8,7 @@ import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { changeSupplyRecordStatus, softDeleteSupplyRecord } from "@/lib/actions/supply-records";
 import type { SupplyRecordDetail } from "@/lib/queries/supply-records";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const STATUS_STYLE: Record<string, { color: string; background: string; label: string }> = {
   pending: { color: "var(--amber)", background: "var(--amber-weak)", label: "Pending" },
@@ -45,7 +46,7 @@ export function SupplyRecordDetailClient({ record, isManager }: { record: Supply
       flash(`Marked ${next}`);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not update this supply record.");
+      flash(errorMessage(err, "Could not update this supply record."));
     } finally {
       setBusy(false);
     }
@@ -59,7 +60,7 @@ export function SupplyRecordDetailClient({ record, isManager }: { record: Supply
       flash("Supply record deleted");
       router.push("/inventory/supply-records");
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not delete this supply record.");
+      flash(errorMessage(err, "Could not delete this supply record."));
       setBusy(false);
     }
   }

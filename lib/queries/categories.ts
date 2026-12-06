@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { userError } from "@/lib/user-error";
 
 export interface CategoryRow {
   id: string;
@@ -21,11 +22,11 @@ export async function getCategoriesDetailed(): Promise<CategoryRow[]> {
   ]);
   if (catError) {
     console.error("[Inventra] getCategoriesDetailed (categories) failed:", catError);
-    throw new Error("Could not load categories.");
+    throw userError("Could not load categories.");
   }
   if (prodError) {
     console.error("[Inventra] getCategoriesDetailed (product counts) failed:", prodError);
-    throw new Error("Could not load categories.");
+    throw userError("Could not load categories.");
   }
 
   const countsByCategory = new Map(

@@ -9,6 +9,7 @@ import type { WarehouseOption } from "@/lib/queries/products";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const CATEGORY_OPTIONS = [
   { value: "rent", label: "Rent" },
@@ -71,7 +72,7 @@ export function ExpenseModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the expense.");
+      setError(errorMessage(err, "Could not save the expense."));
     } finally {
       setSaving(false);
     }

@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { userError } from "@/lib/user-error";
 
 // Thin wrapper around the has_permission() SQL function (see
 // supabase/migrations/20260719120000_role_permissions.sql) — one round
@@ -10,10 +11,10 @@ export async function requirePermission(supabase: SupabaseClient, module: string
   const { data, error } = await supabase.rpc("has_permission", { p_module: module, p_action: action });
   if (error) {
     console.error("[Inventra] has_permission RPC failed:", { module, action, error });
-    throw new Error("Could not verify permissions. Please try again.");
+    throw userError("Could not verify permissions. Please try again.");
   }
   if (!data) {
-    throw new Error("You don't have permission to do that.");
+    throw userError("You don't have permission to do that.");
   }
 }
 

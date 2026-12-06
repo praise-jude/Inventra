@@ -3,6 +3,7 @@
 import { revalidatePath, revalidateTag } from "next/cache";
 import { requirePlatformAdmin } from "@/lib/queries/session";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { userError } from "@/lib/user-error";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_TEXT_LENGTH = 500;
@@ -32,17 +33,17 @@ export async function updateSupportSettings(input: UpdateSupportSettingsInput): 
 
   const supportEmail = sanitizeText(input.supportEmail, 254);
   if (supportEmail && !EMAIL_RE.test(supportEmail)) {
-    throw new Error("Enter a valid support email address.");
+    throw userError("Enter a valid support email address.");
   }
 
   const whatsappDigits = input.whatsappNumber.replace(/\D/g, "");
   if (input.whatsappEnabled && (whatsappDigits.length < 8 || whatsappDigits.length > 15)) {
-    throw new Error("Enter a valid WhatsApp number (country code + number, digits only).");
+    throw userError("Enter a valid WhatsApp number (country code + number, digits only).");
   }
 
   const admin = createAdminClient();
   const { data: existing } = await admin.from("support_settings").select("id").single();
-  if (!existing) throw new Error("Support settings row not found.");
+  if (!existing) throw userError("Support settings row not found.");
 
   const { error } = await admin
     .from("support_settings")
@@ -59,7 +60,7 @@ export async function updateSupportSettings(input: UpdateSupportSettingsInput): 
     .eq("id", existing.id);
   if (error) {
     console.error("[Inventra] updateSupportSettings failed:", error);
-    throw new Error("Could not save support settings.");
+    throw userError("Could not save support settings.");
   }
 
   // Every page reads these settings via the root layout, cached up to 60s

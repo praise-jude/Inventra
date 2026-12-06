@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/queries/session";
 import { createSupplyRecord } from "@/lib/actions/supply-records";
 import { buildOrderMessage, suggestQuantity, whatsappLink } from "@/lib/reorder-message";
+import { userError } from "@/lib/user-error";
 
 export interface ReorderItem {
   productId: string;
@@ -102,13 +103,13 @@ export async function placeReorder(input: PlaceReorderInput): Promise<{ recordId
   const { org } = await requireProfile();
   const supabase = await createClient();
   const items = input.items.filter((i) => i.quantity > 0);
-  if (!items.length) throw new Error("Choose at least one product to order.");
+  if (!items.length) throw userError("Choose at least one product to order.");
   const [{ data: supplier }, { data: warehouse }] = await Promise.all([
     supabase.from("suppliers").select("id, name, contact_person, phone, email").eq("id", input.supplierId).maybeSingle(),
     supabase.from("warehouses").select("id, name, address").eq("id", input.warehouseId).maybeSingle(),
   ]);
-  if (!supplier) throw new Error("Supplier not found.");
-  if (!warehouse) throw new Error("Choose where the goods should be delivered.");
+  if (!supplier) throw userError("Supplier not found.");
+  if (!warehouse) throw userError("Choose where the goods should be delivered.");
 
   const recordId = await createSupplyRecord({
     supplierId: supplier.id,

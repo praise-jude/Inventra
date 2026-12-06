@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { useToast } from "@/components/app/ToastProvider";
 import { Button } from "@/components/ui/Button";
 import { placeReorder, type ReorderSupplier } from "@/lib/actions/reorder";
+import { errorMessage } from "@/lib/user-error";
 
 interface Line {
   checked: boolean;
@@ -71,7 +72,7 @@ function SupplierCard({ supplier, warehouses }: { supplier: ReorderSupplier; war
       router.refresh();
     } catch (e) {
       win?.close();
-      setError(e instanceof Error ? e.message : "Could not place the order.");
+      setError(errorMessage(e, "Could not place the order."));
     } finally {
       setBusy(false);
     }

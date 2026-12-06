@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getSupplierDetail, type SupplierDetail } from "@/lib/queries/suppliers";
+import { userError } from "@/lib/user-error";
 
 export async function fetchSupplierDetail(id: string): Promise<SupplierDetail | null> {
   return getSupplierDetail(id);
@@ -16,11 +17,11 @@ async function requireManagerOrgId() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+  if (!user) throw userError("Not authenticated");
   const { data: profile } = await supabase.from("profiles").select("org_id, role").eq("id", user.id).single();
-  if (!profile) throw new Error("No profile");
+  if (!profile) throw userError("No profile");
   if (!["owner", "admin", "manager"].includes(profile.role)) {
-    throw new Error("Only an owner, admin, or manager can manage suppliers.");
+    throw userError("Only an owner, admin, or manager can manage suppliers.");
   }
   return { supabase, orgId: profile.org_id as string };
 }
@@ -48,7 +49,7 @@ function normalize(input: SupplierInput) {
 export async function createSupplier(input: SupplierInput) {
   const { supabase, orgId } = await requireManagerOrgId();
   const values = normalize(input);
-  if (!values.name) throw new Error("Supplier name is required.");
+  if (!values.name) throw userError("Supplier name is required.");
 
   const { data, error } = await supabase
     .from("suppliers")
@@ -57,7 +58,7 @@ export async function createSupplier(input: SupplierInput) {
     .single();
   if (error) {
     console.error("[Inventra] createSupplier failed:", error);
-    throw new Error("Could not create the supplier.");
+    throw userError("Could not create the supplier.");
   }
   revalidatePath("/inventory/suppliers");
   revalidatePath("/products");
@@ -67,12 +68,12 @@ export async function createSupplier(input: SupplierInput) {
 export async function updateSupplier(id: string, input: SupplierInput) {
   const { supabase } = await requireManagerOrgId();
   const values = normalize(input);
-  if (!values.name) throw new Error("Supplier name is required.");
+  if (!values.name) throw userError("Supplier name is required.");
 
   const { error } = await supabase.from("suppliers").update(values).eq("id", id);
   if (error) {
     console.error("[Inventra] updateSupplier failed:", error);
-    throw new Error("Could not update the supplier.");
+    throw userError("Could not update the supplier.");
   }
   revalidatePath("/inventory/suppliers");
   revalidatePath("/products");
@@ -83,13 +84,13 @@ export async function deleteSupplier(id: string) {
 
   const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("supplier_id", id);
   if ((count ?? 0) > 0) {
-    throw new Error(`${count} product${count === 1 ? "" : "s"} still use this supplier — reassign them first.`);
+    throw userError(`${count} product${count === 1 ? "" : "s"} still use this supplier — reassign them first.`);
   }
 
   const { error } = await supabase.from("suppliers").delete().eq("id", id);
   if (error) {
     console.error("[Inventra] deleteSupplier failed:", error);
-    throw new Error("Could not delete the supplier.");
+    throw userError("Could not delete the supplier.");
   }
   revalidatePath("/inventory/suppliers");
   revalidatePath("/products");

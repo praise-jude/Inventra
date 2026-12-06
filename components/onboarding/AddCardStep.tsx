@@ -4,6 +4,7 @@ import { useState } from "react";
 import { planByKey } from "@/lib/billing-plans";
 import { formatMoney } from "@/lib/currency";
 import { initiateAddCard } from "@/lib/actions/billing";
+import { errorMessage } from "@/lib/user-error";
 
 interface Props {
   planKey: "monthly" | "yearly";
@@ -22,7 +23,7 @@ export function AddCardStep({ planKey, onBack }: Props) {
       const { authorizationUrl } = await initiateAddCard(planKey);
       window.location.href = authorizationUrl;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start card setup. Please try again.");
+      setError(errorMessage(err, "Could not start card setup. Please try again."));
       setLoading(false);
     }
   }

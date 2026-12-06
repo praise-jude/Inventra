@@ -9,6 +9,7 @@ import { searchProductsForPicker, type ProductPickerRow } from "@/lib/actions/pr
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface SupplyLine {
   productId: string;
@@ -132,7 +133,7 @@ export function NewSupplyRecordForm({
       flash("Supply record created");
       router.push(`/inventory/supply-records/${id}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the supply record.");
+      setError(errorMessage(err, "Could not create the supply record."));
     } finally {
       setSaving(false);
     }

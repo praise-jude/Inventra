@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { formatMoney } from "@/lib/currency";
 import { saveOwnerAlertSettings, sendTestDailyReport, type OwnerAlertSettings } from "@/lib/actions/owner-alerts";
+import { errorMessage } from "@/lib/user-error";
 
 interface RecentAlert {
   id: string;
@@ -46,7 +47,7 @@ export function OwnerAlertsClient({
       await fn();
       setMsg({ ok: true, text: okText });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof Error ? e.message : "Something went wrong." });
+      setMsg({ ok: false, text: errorMessage(e, "Something went wrong.") });
     } finally {
       setBusy(false);
     }

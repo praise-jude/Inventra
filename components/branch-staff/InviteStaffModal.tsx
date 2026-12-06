@@ -7,6 +7,7 @@ import { inviteBranchStaff } from "@/lib/actions/branch-staff";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 const ADMIN_ROLE_OPTIONS = [
   { value: "manager", label: "Manager" },
@@ -57,7 +58,7 @@ export function InviteStaffModal({
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send the invite.");
+      setError(errorMessage(err, "Could not send the invite."));
     } finally {
       setSaving(false);
     }

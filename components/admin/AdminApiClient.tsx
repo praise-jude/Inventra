@@ -7,6 +7,7 @@ import { adjustOrgWallet, setOrgApiPlan, suspendOrgApi, unsuspendOrgApi } from "
 import { API_PLANS } from "@/lib/api-platform/plans";
 import type { ApiPlatformAdminStats } from "@/lib/queries/platform-analytics";
 import { naira, shortDate } from "@/components/developers/shared";
+import { errorMessage } from "@/lib/user-error";
 
 type Account = ApiPlatformAdminStats["accounts"][number];
 
@@ -28,7 +29,7 @@ export function AdminApiClient({ accounts }: { accounts: Account[] }) {
       flash(ok);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Something went wrong.");
+      flash(errorMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }

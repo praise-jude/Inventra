@@ -7,6 +7,7 @@ import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { setupTransferAccount, type TransferAccount, type TransferRow } from "@/lib/actions/transfers";
+import { errorMessage } from "@/lib/user-error";
 
 export function TransfersClient({
   account,
@@ -30,7 +31,7 @@ export function TransfersClient({
       await setupTransferAccount({ phone });
       router.refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not create your account number.");
+      setError(errorMessage(e, "Could not create your account number."));
     } finally {
       setBusy(false);
     }

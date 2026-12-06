@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/app/ToastProvider";
 import { sendBroadcast, sendTestBroadcast } from "@/lib/actions/platform-admin";
+import { errorMessage } from "@/lib/user-error";
 
 const LABELS: Record<string, string> = {
   all: "All business owners",
@@ -30,7 +31,7 @@ export function BroadcastClient({ counts }: { counts: Record<string, number> }) 
       await sendTestBroadcast(subject, body);
       flash("Test email sent to you.");
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not send the test.");
+      flash(errorMessage(err, "Could not send the test."));
     } finally {
       setBusy(false);
     }
@@ -46,7 +47,7 @@ export function BroadcastClient({ counts }: { counts: Record<string, number> }) 
       setBody("");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not send.");
+      flash(errorMessage(err, "Could not send."));
     } finally {
       setBusy(false);
     }

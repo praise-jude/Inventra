@@ -8,6 +8,7 @@ import { createInvoice } from "@/lib/actions/invoices";
 import type { InvoiceProductOption } from "@/lib/queries/invoices";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface ItemDraft {
   key: number;
@@ -93,7 +94,7 @@ export function InvoiceModal({ products, onClose }: { products: InvoiceProductOp
       onClose();
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the invoice.");
+      setError(errorMessage(err, "Could not create the invoice."));
     } finally {
       setSaving(false);
     }

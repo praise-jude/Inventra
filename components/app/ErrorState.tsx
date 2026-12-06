@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
+import { errorMessage, USER_ERROR_PREFIX } from "@/lib/user-error";
 
 export function ErrorState({
   error,
@@ -27,7 +28,11 @@ export function ErrorState({
         <p className="mt-1.5 max-w-[420px] text-text-2">
           An unexpected error occurred. Try again, or head back — if it keeps happening, let us know.
         </p>
-        {error.digest && <p className="mt-2 font-mono text-[11px] text-muted">Reference: {error.digest}</p>}
+        {error.digest?.startsWith(USER_ERROR_PREFIX) ? (
+          <p className="mt-2 text-[13px] text-text-2">{errorMessage(error)}</p>
+        ) : (
+          error.digest && <p className="mt-2 font-mono text-[11px] text-muted">Reference: {error.digest}</p>
+        )}
       </div>
       <div className="flex gap-2.5">
         <Link

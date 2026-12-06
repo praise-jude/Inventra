@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/app/ToastProvider";
 import { deleteUser, suspendUser, unsuspendUser } from "@/lib/actions/platform-admin";
+import { errorMessage } from "@/lib/user-error";
 
 export function UserActions({ userId, email, suspended, isOwner }: { userId: string; email: string; suspended: boolean; isOwner: boolean }) {
   const router = useRouter();
@@ -17,7 +18,7 @@ export function UserActions({ userId, email, suspended, isOwner }: { userId: str
       flash(ok);
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Something went wrong.");
+      flash(errorMessage(err, "Something went wrong."));
     } finally {
       setBusy(false);
     }

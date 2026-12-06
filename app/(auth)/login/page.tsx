@@ -11,6 +11,7 @@ import { disableMfaWithPassword } from "@/lib/actions/mfa";
 import { friendlyAuthErrorMessage, withAuthRetry } from "@/lib/network-retry";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 // useSearchParams() requires a Suspense boundary — without one, this page
 // can't be statically prerendered at all (a hard build error), only ever
@@ -129,7 +130,7 @@ function LoginForm() {
 
       finishLogin();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Invalid authentication code.");
+      setError(errorMessage(err, "Invalid authentication code."));
       setLoading(false);
     }
   }

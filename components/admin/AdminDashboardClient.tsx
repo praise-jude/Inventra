@@ -8,6 +8,7 @@ import { SubscriptionStatusBadge } from "@/components/billing/SubscriptionStatus
 import { formatMoney } from "@/lib/currency";
 import type { PlatformStats, OrgSubscriptionRow } from "@/lib/queries/platform-admin";
 import type { SubscriptionStatus } from "@/lib/supabase/database.types";
+import { errorMessage } from "@/lib/user-error";
 
 interface Props {
   stats: PlatformStats;
@@ -54,7 +55,7 @@ export function AdminDashboardClient({ stats, rows, query }: Props) {
       flash("Subscription suspended.");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not suspend subscription.");
+      flash(errorMessage(err, "Could not suspend subscription."));
     } finally {
       setBusyOrgId(null);
     }
@@ -67,7 +68,7 @@ export function AdminDashboardClient({ stats, rows, query }: Props) {
       flash("Subscription reactivated.");
       router.refresh();
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not reactivate subscription.");
+      flash(errorMessage(err, "Could not reactivate subscription."));
     } finally {
       setBusyOrgId(null);
     }

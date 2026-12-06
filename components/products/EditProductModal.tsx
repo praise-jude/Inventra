@@ -8,6 +8,7 @@ import { notifyDataChanged } from "@/lib/client-events";
 import type { ProductDetail } from "@/lib/queries/products";
 import { ProductFormFields, type ProductFormState } from "@/components/products/ProductFormFields";
 import { Button } from "@/components/ui/Button";
+import { errorMessage } from "@/lib/user-error";
 
 interface Option {
   id: string;
@@ -102,7 +103,7 @@ export function EditProductModal({
       router.refresh();
       notifyDataChanged();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update product.");
+      setError(errorMessage(err, "Could not update product."));
     } finally {
       setSaving(false);
     }
