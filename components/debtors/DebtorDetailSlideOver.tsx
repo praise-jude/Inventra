@@ -8,6 +8,7 @@ import { recordPayment } from "@/lib/actions/debtors";
 import type { DebtorDetail } from "@/lib/queries/debtors";
 import { Field } from "@/components/ui/Field";
 import { Button } from "@/components/ui/Button";
+import { DebtReminderBox } from "@/components/debtors/DebtReminderBox";
 
 const STATUS_STYLE: Record<string, { color: string; background: string }> = {
   pending: { color: "var(--sky)", background: "var(--sky-weak)" },
@@ -95,6 +96,8 @@ export function DebtorDetailSlideOver({ debtor, onClose }: { debtor: DebtorDetai
               {debtor.notes}
             </div>
           )}
+
+          {debtor.status !== "paid" && debtor.status !== "cancelled" && <DebtReminderBox debtorId={debtor.id} />}
 
           {debtor.status !== "paid" && debtor.status !== "cancelled" && (
             <form onSubmit={handleRecordPayment} className="mb-5 rounded-xl border border-border bg-surface-2 p-3.5">

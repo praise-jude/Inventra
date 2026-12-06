@@ -6,6 +6,7 @@ import { sendPremiumActivatedEmail, sendSubscriptionCancelledEmail, sendPaymentM
 import { addInterval, recordSuccessfulCharge, recordFailedCharge, resolveOrgIdFromWebhookData } from "@/lib/billing-engine";
 import { handleApiPlatformWebhook } from "@/lib/api-platform/billing";
 import { recordIncomingTransfer } from "@/lib/transfers";
+import { applyDebtPayment, DEBT_PAYMENT_PURPOSE } from "@/lib/debt-reminders";
 
 // Paystack signs every webhook with HMAC-SHA512 of the raw body — this is
 // the only thing that authorizes a state change here. Client-side payment
@@ -91,6 +92,12 @@ async function handleChargeSuccess(admin: ReturnType<typeof createAdminClient>, 
   // come first: it is never a subscription payment.
   if (data.channel === "dedicated_nuban") {
     await recordIncomingTransfer(admin, data);
+    return;
+  }
+
+  // A customer paying what they owe a shop (payment link in a reminder).
+  if (data.metadata?.purpose === DEBT_PAYMENT_PURPOSE) {
+    await applyDebtPayment(admin, String(data.reference), Number(data.amount));
     return;
   }
 

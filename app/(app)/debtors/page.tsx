@@ -3,6 +3,8 @@ import { requireManagerProfile } from "@/lib/queries/session";
 import { canManageCustomers } from "@/lib/entitlements";
 import { DebtorsClient } from "@/components/debtors/DebtorsClient";
 import { PremiumLockedState } from "@/components/billing/PremiumLockedState";
+import { AutoRemindersCard } from "@/components/debtors/AutoRemindersCard";
+import { getAutoReminderSettings } from "@/lib/actions/debt-reminders";
 import type { DebtorStatus } from "@/lib/supabase/database.types";
 
 const PAGE_SIZE = 20;
@@ -24,7 +26,11 @@ export default async function DebtorsPage({
   );
   const canDelete = profile.role === "owner" || profile.role === "admin";
 
+  const reminderSettings = canDelete ? await getAutoReminderSettings().catch(() => null) : null;
+
   return (
+    <>
+    {reminderSettings && <AutoRemindersCard initial={reminderSettings} />}
     <DebtorsClient
       overview={overview}
       page={page}
@@ -32,5 +38,6 @@ export default async function DebtorsPage({
       canDelete={canDelete}
       filters={{ q: params.q ?? "", status: params.status ?? "" }}
     />
+    </>
   );
 }
