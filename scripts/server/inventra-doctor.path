@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Royal Inventra auto-repair when the admin control center asks
+
+[Path]
+PathExists=/var/lib/inventra/requests/run-now
+Unit=inventra-doctor.service
+
+[Install]
+WantedBy=paths.target
