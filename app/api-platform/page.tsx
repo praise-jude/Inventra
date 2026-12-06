@@ -28,13 +28,13 @@ import { isLive } from "@/lib/api-platform/availability";
 
 const TITLE = "Inventra APIs: payments, bills, SMS, WhatsApp and KYC";
 const DESCRIPTION =
-  "Accept payments, sell airtime and electricity, send SMS and WhatsApp messages, verify NIN, BVN and faces, and run inventory with one API key. Priced in naira, free sandbox.";
+  "Payments, airtime and electricity, SMS and WhatsApp, NIN and BVN checks, and inventory: one API key, naira pricing and a free sandbox.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
   description: DESCRIPTION,
   alternates: { canonical: "/api-platform" },
-  openGraph: { title: TITLE, description: DESCRIPTION, url: "/api-platform", type: "website", images: ["/inventra-logo.svg"] },
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/api-platform", type: "website" },
   twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
 };
 

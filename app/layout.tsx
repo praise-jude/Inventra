@@ -46,12 +46,13 @@ const jetbrains = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://inventra.app"),
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.royalinventra.com.ng"),
   title: {
     default: "Inventra — Smart Inventory. Smarter Business.",
     template: "%s | Inventra",
   },
-  description: "Real-time stock, supplier orders, and profit analytics for modern retail.",
+  description: "Inventory, POS and sales software for Nigerian businesses.",
+  openGraph: { siteName: "Inventra", locale: "en_NG", type: "website" },
   icons: {
     icon: "/inventra-logo.svg",
     shortcut: "/inventra-logo.svg",

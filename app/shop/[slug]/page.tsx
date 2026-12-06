@@ -11,7 +11,12 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shop = await getShopBySlug((await params).slug);
   if (!shop) return { title: "Shop not found" };
-  return { title: { absolute: `${shop.name} | Shop online` }, description: shop.description ?? `Shop online with ${shop.name}.` };
+  return {
+    title: { absolute: `${shop.name} | Shop online` },
+    description: shop.description ?? `Shop online with ${shop.name}.`,
+    alternates: { canonical: `/shop/${shop.slug}` },
+    openGraph: { title: `${shop.name} | Shop online`, description: shop.description ?? `Shop online with ${shop.name}.`, url: `/shop/${shop.slug}`, type: "website" },
+  };
 }
 
 export default async function ShopPage({ params }: Props) {

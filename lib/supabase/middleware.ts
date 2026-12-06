@@ -30,6 +30,16 @@ const AUTH_ROUTES = [
   "/download",
 ];
 
+// Top-level sections of the signed-in app. A logged-out visitor to any of
+// these is sent to /login; any other unknown address is left to Next.js so
+// it gets a real 404 (a redirect to /login reads as a soft 404 to Google).
+// Add new top-level app sections here. Pages still do their own auth check.
+const APP_SECTIONS = new Set([
+  "account", "approvals", "audit-log", "billing", "branch-staff", "cash-register", "dashboard", "debtors",
+  "developers", "expenses", "inventory", "invoices", "notifications", "onboarding", "online-shop", "products",
+  "reports", "sales", "settings", "support", "transfers", "admin", "pending-approval", "subscription-required", "auth",
+]);
+
 const ONBOARDING_ROUTE = "/onboarding/complete";
 // Platform-admin dashboard (requirePlatformAdmin() in lib/queries/session.ts
 // does the real, server-side authorization check) — exempt from org-scoped
@@ -99,6 +109,7 @@ export async function updateSession(request: NextRequest) {
   const isAuthRoute = path === "/" || AUTH_ROUTES.some((r) => path.startsWith(r));
 
   if (!user) {
+    if (!isAuthRoute && !APP_SECTIONS.has(path.split("/")[1] ?? "")) return supabaseResponse;
     if (!isAuthRoute) {
       const url = request.nextUrl.clone();
       url.pathname = "/login";

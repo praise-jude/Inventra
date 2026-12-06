@@ -4,25 +4,24 @@ import { createClient } from "@/lib/supabase/server";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { PLANS } from "@/lib/billing-plans";
 
+const HOME_TITLE = "Inventra: Inventory & POS Software for Nigerian Businesses";
+
 export const metadata: Metadata = {
-  title: "Inventra — Smart Inventory. Smarter Business.",
+  title: { absolute: HOME_TITLE },
   description:
-    "Track inventory, manage sales, monitor stock, generate invoices, accept payments, and grow your business with Inventra — the AI-powered inventory and POS platform for SMEs.",
+    "Track stock, sell fast with POS, send invoices, confirm bank transfers and see your daily profit. Inventory software built for Nigerian shops. Start free.",
   openGraph: {
-    title: "Inventra — Smart Inventory. Smarter Business.",
+    title: HOME_TITLE,
     description:
       "Run your entire business from one dashboard: inventory, POS, sales, customers, and profit analytics for SMEs.",
     url: "/",
     siteName: "Inventra",
     type: "website",
-    images: [{ url: "/inventra-logo.svg", width: 512, height: 512, alt: "Inventra" }],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Inventra — Smart Inventory. Smarter Business.",
-    description:
-      "Track inventory, manage sales, and grow your business with Inventra's AI-powered platform for SMEs.",
-    images: ["/inventra-logo.svg"],
+    title: HOME_TITLE,
+    description: "Track stock, sell fast with POS, confirm transfers and see your daily profit. Built for Nigerian shops.",
     site: "@royalinventra",
   },
   alternates: { canonical: "/" },

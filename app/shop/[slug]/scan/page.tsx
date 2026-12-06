@@ -11,7 +11,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const shop = await getShopBySlug((await params).slug);
   if (!shop) return { title: "Shop not found" };
-  return { title: { absolute: `${shop.name} | Scan & Go` }, description: `Scan, pay and go at ${shop.name}.` };
+  return { title: { absolute: `${shop.name} | Scan & Go` }, description: `Scan, pay and go at ${shop.name}.`, robots: { index: false, follow: true } };
 }
 
 // Opened from the QR code a shop displays at its entrance.

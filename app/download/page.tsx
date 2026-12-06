@@ -31,6 +31,13 @@ import { APP_RELEASES, getLatestRelease } from "@/lib/releases";
 export const metadata: Metadata = {
   title: "Download Royal Inventra",
   description: "Get Royal Inventra on Android today, with Windows, macOS, Linux, and app store listings coming soon.",
+  alternates: { canonical: "/download" },
+  openGraph: {
+    title: "Download Royal Inventra",
+    description: "Inventory and POS for your shop, on your Android phone.",
+    url: "/download",
+    type: "website",
+  },
 };
 
 // Platforms without a real build yet — each just needs comingSoon flipped
