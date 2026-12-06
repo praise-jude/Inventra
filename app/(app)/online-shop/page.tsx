@@ -12,7 +12,13 @@ export default async function OnlineShopPage() {
   ]);
 
   const initial: ShopSettings = {
-    slug: store?.slug ?? "",
+    slug:
+      store?.slug ??
+      (store?.display_name ?? org.name)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 50),
     displayName: store?.display_name ?? org.name,
     description: store?.description ?? "",
     whatsappPhone: store?.whatsapp_phone ?? "",

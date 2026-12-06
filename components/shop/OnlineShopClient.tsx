@@ -60,11 +60,16 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
   async function run(fn: () => Promise<unknown>, ok: string) {
     setBusy(true);
     try {
-      await fn();
+      const res = await fn();
+      // Actions return { error } for problems the user can fix: production
+      // builds hide the text of thrown errors.
+      if (res && typeof res === "object" && "error" in res && typeof res.error === "string") throw new Error(res.error);
       flash(ok);
       router.refresh();
+      return true;
     } catch (err) {
       flash(err instanceof Error ? err.message : "Something went wrong.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -81,7 +86,15 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
           </label>
           <label className="text-[12px] font-semibold text-muted">
             Shop link
-            <input value={s.slug} onChange={(e) => setS({ ...s, slug: e.target.value.toLowerCase() })} placeholder="adas-fabrics" className={`${field} mt-1`} />
+            <input
+              value={s.slug}
+              onChange={(e) => setS({ ...s, slug: e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "") })}
+              placeholder="e.g. mama-ngozi-stores"
+              className={`${field} mt-1`}
+            />
+            <span className="mt-1 block text-[11.5px] font-normal">
+              {s.slug ? <>Your shop: {siteUrl}/shop/<b>{s.slug}</b></> : "Small letters, numbers and hyphens only."}
+            </span>
           </label>
           <label className="text-[12px] font-semibold text-muted">
             WhatsApp number for orders
@@ -103,8 +116,7 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
         <button
           disabled={busy}
           onClick={async () => {
-            await run(() => saveStorefront(s), "Shop saved.");
-            setSaved(true);
+            if (await run(() => saveStorefront(s), "Shop saved.")) setSaved(true);
           }}
           className="mt-3 h-9 rounded-[8px] bg-accent px-4 text-[13px] font-semibold text-white disabled:opacity-60"
         >

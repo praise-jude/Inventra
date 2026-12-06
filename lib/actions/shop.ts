@@ -143,15 +143,15 @@ export interface SaveShopInput {
   enabled: boolean;
 }
 
-export async function saveStorefront(input: SaveShopInput): Promise<void> {
+export async function saveStorefront(input: SaveShopInput): Promise<{ error?: string }> {
   const { org } = await requireAdminProfile();
   const slug = input.slug.trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) throw new Error("Shop link must be 3–50 lowercase letters, numbers or hyphens.");
+  if (!/^[a-z0-9][a-z0-9-]{1,48}[a-z0-9]$/.test(slug)) return { error: "Shop link must be 3–50 small letters, numbers or hyphens (-), with no spaces. Example: mama-ngozi-stores" };
   const displayName = input.displayName.trim().slice(0, 120);
-  if (!displayName) throw new Error("Enter your shop name.");
+  if (!displayName) return { error: "Enter your shop name." };
   const rawPhone = input.whatsappPhone.trim();
   const whatsapp = rawPhone ? normalizePhone(rawPhone) : null;
-  if (rawPhone && !whatsapp) throw new Error("Enter a valid WhatsApp number.");
+  if (rawPhone && !whatsapp) return { error: "Enter a valid WhatsApp number." };
 
   const { error } = await createAdminClient()
     .from("storefronts")
@@ -166,10 +166,11 @@ export async function saveStorefront(input: SaveShopInput): Promise<void> {
       updated_at: new Date().toISOString(),
     });
   if (error) {
-    if (error.code === "23505") throw new Error("That shop link is taken. Try another.");
-    throw new Error("Could not save your shop.");
+    if (error.code === "23505") return { error: "That shop link is taken. Try another." };
+    return { error: "Could not save your shop." };
   }
   revalidatePath("/online-shop");
+  return {};
 }
 
 export async function listShopBanks() {
