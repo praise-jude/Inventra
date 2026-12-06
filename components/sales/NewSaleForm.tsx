@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useToast } from "@/components/app/ToastProvider";
@@ -12,6 +12,9 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { ReceiptModal } from "@/components/sales/ReceiptModal";
 import { PendingApprovalWait } from "@/components/sales/PendingApprovalWait";
+import { TransferWaitModal } from "@/components/sales/TransferWaitModal";
+import { attachTransferToSale, type TransferAccount } from "@/lib/actions/transfers";
+import type { IncomingTransfer } from "@/lib/transfers";
 
 const BarcodeScannerModal = dynamic(() =>
   import("@/components/products/BarcodeScannerModal").then((m) => m.BarcodeScannerModal),
@@ -37,6 +40,7 @@ export function NewSaleForm({
   warehouses,
   taxRate,
   lockedWarehouseId,
+  transferAccount,
 }: {
   warehouses: { id: string; name: string }[];
   taxRate: number;
@@ -44,6 +48,8 @@ export function NewSaleForm({
   // should tag that branch automatically rather than leaving it an
   // easy-to-skip optional dropdown (see app/(app)/sales/new/page.tsx).
   lockedWarehouseId?: string | null;
+  // The business's own account number (automatic transfer confirmation).
+  transferAccount?: TransferAccount | null;
 }) {
   const router = useRouter();
   const flash = useToast();
@@ -61,6 +67,9 @@ export function NewSaleForm({
   const [saving, setSaving] = useState(false);
   const [receiptSaleId, setReceiptSaleId] = useState<string | null>(null);
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferWaitId, setTransferWaitId] = useState<string | null>(null);
+  const autoTransfer = paymentMethod === "bank_transfer" && !!transferAccount;
 
   // Debounced search-as-you-type against the same search_products() RPC the
   // Products admin page uses, instead of loading the whole active catalog
@@ -137,25 +146,21 @@ export function NewSaleForm({
     return { subtotal, discount, tax, total: taxable + tax };
   }, [cart, taxRate]);
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    if (cart.length === 0) {
-      setError("Add at least one product.");
-      return;
-    }
+  async function submitSale(waitId: string | null, extraNote: string | null) {
     setSaving(true);
     try {
       const result = await recordSale({
         warehouseId: warehouseId || undefined,
         items: cart.map((l) => ({ productId: l.productId, qty: l.qty, discountPct: l.discountPct })),
         paymentMethod,
-        notes,
+        notes: [notes.trim(), extraNote].filter(Boolean).join(" · "),
       });
       if (result.status === "pending_approval") {
         setPendingRequestId(result.approvalRequestId ?? null);
         return;
       }
+      if (waitId && result.saleId) await attachTransferToSale(waitId, result.saleId).catch(() => {});
+      setTransferWaitId(null);
       flash("Sale recorded");
       router.refresh();
       setReceiptSaleId(result.saleId ?? null);
@@ -166,8 +171,37 @@ export function NewSaleForm({
     }
   }
 
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    if (cart.length === 0) {
+      setError("Add at least one product.");
+      return;
+    }
+    if (autoTransfer) {
+      setTransferOpen(true);
+      return;
+    }
+    await submitSale(null, null);
+  }
+
+  // Stable identity: the modal's effect depends on it.
+  const handleTransferReceived = useCallback(
+    (waitId: string, transfer: IncomingTransfer) => {
+      setTransferWaitId(waitId);
+      setTimeout(() => {
+        setTransferOpen(false);
+        void submitSale(waitId, `Transfer confirmed: ${formatMoney(transfer.amount)} from ${transfer.sender_name || "customer"}`);
+      }, 1200);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cart, warehouseId, paymentMethod, notes],
+  );
+
   function handleApprovalApproved(saleId: string | null) {
     setPendingRequestId(null);
+    if (transferWaitId && saleId) void attachTransferToSale(transferWaitId, saleId).catch(() => {});
+    setTransferWaitId(null);
     setSaving(false);
     flash("Approved — sale recorded");
     router.refresh();
@@ -340,13 +374,22 @@ export function NewSaleForm({
         {error && <p className="mt-3 text-[13px] font-medium text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2.5">
           <Button type="submit" loading={saving} disabled={cart.length === 0}>
-            {saving ? "Recording…" : "Record sale"}
+            {saving ? "Recording…" : autoTransfer ? "Wait for transfer" : "Record sale"}
           </Button>
         </div>
       </div>
     </form>
     {showScanner && <BarcodeScannerModal onDetected={handleScanDetected} onClose={() => setShowScanner(false)} />}
     {receiptSaleId && <ReceiptModal saleId={receiptSaleId} onClose={closeReceipt} />}
+    {transferOpen && transferAccount && (
+      <TransferWaitModal
+        amount={Math.round(totals.total * 100) / 100}
+        account={transferAccount}
+        formatMoney={formatMoney}
+        onReceived={handleTransferReceived}
+        onClose={() => setTransferOpen(false)}
+      />
+    )}
     {pendingRequestId && (
       <PendingApprovalWait
         requestId={pendingRequestId}

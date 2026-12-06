@@ -42,6 +42,7 @@ const MODULES: FeatureFlagDef[] = [
   { key: "module_approvals", label: "Approvals", description: "Approval workflows for sales and staff.", group: "App modules", paths: ["/approvals", "/settings/approvals"] },
   { key: "module_audit_log", label: "Audit log", description: "Activity history for each business.", group: "App modules", paths: ["/audit-log"] },
   { key: "module_online_shop", label: "Online shop settings", description: "The Online shop page inside the app.", group: "App modules", paths: ["/online-shop"] },
+  { key: "module_bank_transfers", label: "Bank transfers (automatic confirmation)", description: "The Bank Transfers page and the Wait for transfer button at the till.", group: "App modules", paths: ["/transfers"] },
   { key: "module_developers", label: "Developers area", description: "API keys, plans and logs inside the app.", group: "App modules", paths: ["/developers", "/settings/api-keys"] },
 ];
 
