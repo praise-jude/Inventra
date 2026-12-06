@@ -46,6 +46,18 @@ const nextConfig: NextConfig = {
       ? [{ protocol: "https", hostname: supabaseHostname, pathname: "/storage/v1/object/public/**" }]
       : [],
   },
+  // Self-hosted (Royalman Cloud): the bare domain goes to www, as Vercel's
+  // domain settings used to do.
+  async redirects() {
+    return [
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "royalinventra.com.ng" }],
+        destination: "https://www.royalinventra.com.ng/:path*",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
