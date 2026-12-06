@@ -13,6 +13,7 @@ import { paymentPlatformFee } from "@/lib/api-platform/plans";
 import { SHOP_ORDER_PURPOSE } from "@/lib/api-platform/billing";
 import { createSubaccount, initializeSplitTransaction, listBanks, paystackKeyFor, resolveAccount } from "@/lib/api-platform/providers/paystack-api";
 import { isEmail, maskId, normalizePhone, round2 } from "@/lib/api-platform/validate";
+import { SCAN_AND_GO_PREFIX } from "@/lib/scan-and-go";
 
 // ---------------------------------------------------------------------------
 // Customer checkout (public: no login). Prices and stock always come from
@@ -28,6 +29,8 @@ export interface PlaceOrderInput {
   address?: string;
   note?: string;
   method: "paystack" | "whatsapp";
+  // Scan & Go (in the shop): paid online only, no delivery address.
+  inStore?: boolean;
 }
 
 export type PlaceOrderResult = { ok: true; redirectUrl: string } | { ok: false; error: string };
@@ -45,6 +48,7 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<PlaceOrder
   if (input.method === "paystack" && !email) return { ok: false, error: "Enter your email to pay online." };
   if (input.method === "paystack" && !shop.canPayOnline) return { ok: false, error: "Online payment isn't available for this shop." };
   if (input.method === "whatsapp" && !shop.whatsappPhone) return { ok: false, error: "This shop doesn't take WhatsApp orders." };
+  if (input.inStore && input.method !== "paystack") return { ok: false, error: "Scan & Go orders are paid online." };
 
   const lines = (input.items ?? []).filter((i) => Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= 999);
   if (lines.length === 0 || lines.length > 50) return { ok: false, error: "Your cart is empty." };
@@ -76,7 +80,7 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<PlaceOrder
   const total = round2(items.reduce((s, i) => s + i.quantity * i.unitPrice, 0));
   if (total <= 0) return { ok: false, error: "Your cart is empty." };
 
-  const reference = `SO-${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
+  const reference = `${input.inStore ? SCAN_AND_GO_PREFIX : "SO-"}${crypto.randomBytes(6).toString("hex").toUpperCase()}`;
   const fee = input.method === "paystack" ? paymentPlatformFee(total) : 0;
   const base = await siteUrl();
   const orderUrl = `${base}/shop/${shop.slug}/order/${reference}`;
@@ -89,7 +93,7 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<PlaceOrder
       customer_name: name,
       customer_phone: phone,
       customer_email: email ?? null,
-      delivery_address: input.address?.trim().slice(0, 500) || null,
+      delivery_address: input.inStore ? null : input.address?.trim().slice(0, 500) || null,
       note: input.note?.trim().slice(0, 500) || null,
       items,
       total,

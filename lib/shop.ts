@@ -26,6 +26,10 @@ export interface ShopProduct {
   imageUrl: string | null;
   category: string | null;
   available: number;
+  // Matched against scanned codes in Scan & Go. Product codes printed on
+  // packaging, so not sensitive.
+  barcode: string | null;
+  sku: string | null;
 }
 
 export async function getShopBySlug(slug: string): Promise<ShopInfo | null> {
@@ -56,7 +60,7 @@ export async function getShopProducts(orgId: string): Promise<ShopProduct[]> {
   const [{ data: products }, { data: categories }] = await Promise.all([
     admin
       .from("products")
-      .select("id, name, description, brand, unit, sell_price, image_url, category_id, qty_on_hand, qty_reserved")
+      .select("id, name, description, brand, unit, sell_price, image_url, category_id, qty_on_hand, qty_reserved, barcode, sku")
       .eq("org_id", orgId)
       .is("archived_at", null)
       .eq("is_active", true)
@@ -77,6 +81,8 @@ export async function getShopProducts(orgId: string): Promise<ShopProduct[]> {
       imageUrl: p.image_url,
       category: p.category_id ? names.get(p.category_id) ?? null : null,
       available: Math.max(0, p.qty_on_hand - (p.qty_reserved ?? 0)),
+      barcode: p.barcode,
+      sku: p.sku,
     }))
     .filter((p) => p.available > 0);
 }
