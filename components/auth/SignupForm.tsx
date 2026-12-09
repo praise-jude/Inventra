@@ -177,7 +177,7 @@ export function SignupForm() {
       <p className="mb-4 text-text-2">
         {mode === "join_branch"
           ? "Enter the signup code your business owner shared with you."
-          : "Start your 6-day free trial — a card is required to activate it."}
+          : "Start free — no card needed."}
       </p>
 
       <div className="mb-[22px] flex gap-2 rounded-[10px] border border-border bg-surface-2 p-1">

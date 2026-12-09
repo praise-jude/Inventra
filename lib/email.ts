@@ -54,7 +54,7 @@ export async function sendWelcomeEmail(input: { to: string; orgName: string }): 
       "Welcome to Inventra",
       `<p>Hi ${input.orgName},</p>
        <p>Your account is ready. Sign in anytime to set up your inventory, invite your team, and start tracking sales.</p>
-       <p>If you haven't added a payment method yet, you can start your 6-day free trial from Settings → Billing &amp; Subscription — no charge until it ends.</p>`,
+       <p>You're on the Free plan. You can upgrade to Premium anytime from Settings → Billing &amp; Subscription.</p>`,
     ),
   });
 }

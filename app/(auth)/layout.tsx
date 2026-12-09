@@ -23,22 +23,16 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             calm, fast workspace.
           </p>
           <div className="mt-[34px] flex gap-[26px]">
-            <div>
-              <div className="text-[26px] font-bold">99.98%</div>
-              <div className="text-[12.5px] opacity-80">uptime</div>
-            </div>
-            <div>
-              <div className="text-[26px] font-bold">12k+</div>
-              <div className="text-[12.5px] opacity-80">stores</div>
-            </div>
-            <div>
-              <div className="text-[26px] font-bold">$2.4B</div>
-              <div className="text-[12.5px] opacity-80">tracked</div>
-            </div>
+            {[["Free", "to start"], ["POS", "and invoices"], ["Multi", "branch"]].map(([big, small]) => (
+              <div key={big}>
+                <div className="text-[26px] font-bold">{big}</div>
+                <div className="text-[12.5px] opacity-80">{small}</div>
+              </div>
+            ))}
           </div>
         </div>
         <div className="relative z-[2] text-[13px] opacity-75">
-          Trusted by grocers, pharmacies &amp; wholesalers worldwide.
+          Built for grocers, pharmacies &amp; wholesalers.
         </div>
         <div className="absolute -right-[120px] -top-20 h-[420px] w-[420px] rounded-full bg-white/10" />
         <div className="absolute bottom-[-140px] right-[60px] h-[300px] w-[300px] rounded-full bg-white/[0.08]" />

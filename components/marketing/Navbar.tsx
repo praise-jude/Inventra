@@ -76,7 +76,7 @@ export function Navbar() {
             href="/signup"
             className="inline-flex h-10 items-center justify-center rounded-[9px] bg-accent px-4 text-[14px] font-semibold text-white shadow-[var(--shadow-sm)] transition-[filter] hover:brightness-[1.06]"
           >
-            Start Free Trial
+            Start Free
           </Link>
         </div>
 
@@ -119,7 +119,7 @@ export function Navbar() {
               href="/signup"
               className="inline-flex h-11 items-center justify-center rounded-[9px] bg-accent text-[14px] font-semibold text-white shadow-[var(--shadow-sm)]"
             >
-              Start Free Trial
+              Start Free
             </Link>
           </div>
         </div>

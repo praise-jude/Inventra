@@ -15,8 +15,7 @@ export function PlanSelectStep({ selected, onSelect, onContinue }: Props) {
   return (
     <div>
       <div className="mb-4 rounded-[10px] border border-border bg-hover px-4 py-3 text-[13px] text-text-2">
-        Your 6-day free trial starts right after you add a card below — you won&apos;t be charged until the trial ends,
-        and you can cancel anytime before then.
+        Add a card below to start Premium. You&apos;re charged today, everything unlocks straight away, and you can cancel anytime.
       </div>
       <div className="mb-5 grid gap-3 sm:grid-cols-2">
         {selectablePlans.map((plan) => {

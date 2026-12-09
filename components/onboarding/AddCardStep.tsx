@@ -37,7 +37,7 @@ export function AddCardStep({ planKey, onBack }: Props) {
       <div className="mb-4 flex items-center justify-between rounded-2xl border border-border bg-surface p-4">
         <div>
           <div className="text-[13.5px] font-semibold">{plan.name} plan</div>
-          <div className="text-[11.5px] text-muted">Billed after your 6-day free trial ends</div>
+          <div className="text-[11.5px] text-muted">Charged today · Premium starts straight away</div>
         </div>
         <div className="text-[16px] font-bold">
           {formatMoney(plan.price, "NGN")}

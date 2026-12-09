@@ -48,7 +48,7 @@ export function CTA() {
             className="inline-flex h-[52px] items-center justify-center gap-2 rounded-[10px] bg-white px-6 text-[15px] font-bold shadow-[var(--shadow-lg)] transition-transform hover:-translate-y-0.5"
             style={{ color: "#0f766e" }}
           >
-            Start Free Trial
+            Start Free
             <ArrowRight size={17} />
           </a>
           <a

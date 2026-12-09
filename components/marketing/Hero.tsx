@@ -65,7 +65,7 @@ export function Hero() {
               href="/signup"
               className="inline-flex h-[52px] items-center justify-center gap-2 rounded-[10px] bg-accent px-6 text-[15px] font-semibold text-white shadow-[var(--shadow)] transition-[filter,transform] hover:-translate-y-0.5 hover:brightness-[1.06]"
             >
-              Start Free Trial
+              Start Free
               <ArrowRight size={17} />
             </Link>
             <a
@@ -78,7 +78,7 @@ export function Hero() {
           </motion.div>
 
           <motion.p variants={item} className="mt-7 text-[13px] text-faint">
-            No credit card required &middot; Free 14-day trial &middot; Cancel anytime
+            No credit card required &middot; Free plan, no time limit &middot; Upgrade anytime
           </motion.p>
         </motion.div>
 

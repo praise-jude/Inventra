@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 const FAQS = [
   {
     q: "How much does Inventra cost?",
-    a: "Every account starts with a free 6-day trial with full access to every feature. After that, choose a monthly or yearly plan — yearly saves you two months compared to paying monthly. No hidden fees.",
+    a: "You can start free, with no card and no time limit: up to 20 products and 300 sales records. For everything, choose a monthly or yearly plan — yearly saves you two months compared to paying monthly. No hidden fees.",
   },
   {
     q: "Does Inventra work offline?",

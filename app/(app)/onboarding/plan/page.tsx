@@ -11,7 +11,7 @@ export default async function OnboardingPlanPage() {
         <div className="text-[22px] font-bold tracking-tight">Choose your plan</div>
         <div className="mt-[3px] text-text-2">
           {canManageBilling
-            ? "Pick a plan and add a payment method to start your 6-day free trial."
+            ? "Pick a plan and add a payment method. Premium unlocks straight away."
             : "An owner or admin needs to choose a plan and add a payment method before your workspace can continue."}
         </div>
       </div>

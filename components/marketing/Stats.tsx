@@ -51,7 +51,7 @@ function Counter({ value }: { value: number }) {
   const inView = useInView(ref, { once: true, margin: "-40px" });
   const motionValue = useMotionValue(0);
   const spring = useSpring(motionValue, { duration: 1800, bounce: 0 });
-  const [display, setDisplay] = useState("0");
+  const [display, setDisplay] = useState(() => formatCompact(value));
 
   useEffect(() => {
     if (inView) motionValue.set(value);
@@ -74,7 +74,7 @@ export function Stats({ stats }: { stats: PublicPlatformStats }) {
     { icon: Warehouse, value: stats.warehousesConnected, label: "Branches connected" },
     { icon: Globe, value: stats.countriesReached, label: "Countries reached" },
     { icon: Smartphone, value: stats.androidDownloads, label: "Android downloads" },
-  ];
+  ].filter((c) => c.value > 0);
 
   return (
     <section className="relative overflow-hidden py-20">

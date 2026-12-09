@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { PLANS } from "@/lib/billing-plans";
 
-const HOME_TITLE = "Inventra: Inventory & POS Software for Nigerian Businesses";
+const HOME_TITLE = "Royal Inventra: Inventory & POS Software in Nigeria";
 
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     description:
       "Run your entire business from one dashboard: inventory, POS, sales, customers, and profit analytics for SMEs.",
     url: "/",
-    siteName: "Inventra",
+    siteName: "Royal Inventra",
     type: "website",
   },
   twitter: {
@@ -30,7 +30,8 @@ export const metadata: Metadata = {
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "Inventra",
+  name: "Royal Inventra",
+  alternateName: ["Inventra", "RoyalInventra"],
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web, iOS, Android",
   description:

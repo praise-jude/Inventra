@@ -34,14 +34,13 @@ export default function TermsPage() {
         </section>
 
         <section>
-          <h2 className="mb-1.5 text-[15px] font-semibold text-text">Free trial and subscriptions</h2>
+          <h2 className="mb-1.5 text-[15px] font-semibold text-text">Free plan and subscriptions</h2>
           <p>
-            New organizations get a 6-day free trial with full access, which requires a payment
-            card to activate. Once the trial ends, your card is charged automatically for the
-            plan (Monthly or Yearly) you selected, and your subscription auto-renews at the end of
-            each billing period until cancelled. You can cancel anytime from Billing settings —
-            access continues until the end of the period you&apos;ve already paid for, with no
-            further charges after that. Prices are shown in the app before you&apos;re charged.
+            New organizations start on the Free plan, which needs no payment card and has limits on the number of
+            products and sales records. When you subscribe to a paid plan (Monthly or Yearly), your card is charged
+            straight away and your subscription auto-renews at the end of each billing period until cancelled. You
+            can cancel anytime from Billing settings — access continues until the end of the period you&apos;ve
+            already paid for, with no further charges after that. Prices are shown in the app before you&apos;re charged.
           </p>
         </section>
 
