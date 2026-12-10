@@ -187,7 +187,10 @@ export async function recordQrPayment(admin: Admin, data: Record<string, any>): 
   const waitId = String(data.metadata?.wait_id ?? "");
   if (/^[0-9a-f-]{36}$/.test(waitId)) {
     const { data: wait } = await admin.from("transfer_waits").select("amount").eq("id", waitId).eq("org_id", row.org_id).maybeSingle();
-    if (wait && Number(wait.amount) === Number(row.amount) && (await claimTransfer(admin, { id: waitId, org_id: row.org_id }, row.id))) return;
+    // The customer may pay a little more than the till asked: Paystack adds
+    // its fee on top when the business passes charges to customers. It came
+    // from this till's own code, so it's this sale's payment.
+    if (wait && Number(row.amount) >= Number(wait.amount) - 0.01 && (await claimTransfer(admin, { id: waitId, org_id: row.org_id }, row.id))) return;
   }
   await matchTransferToWait(admin, { id: row.id, org_id: row.org_id, amount: Number(row.amount) });
 }
