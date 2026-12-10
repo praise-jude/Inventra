@@ -129,3 +129,64 @@ export async function recordIncomingTransfer(admin: Admin, data: Record<string, 
   }
   await matchTransferToWait(admin, { id: row.id, org_id: row.org_id, amount: Number(row.amount) });
 }
+
+// ---------------------------------------------------------------------------
+// Pay by QR code (Paystack checkout to the shop's subaccount)
+
+export const QR_PAYMENT_PURPOSE = "till_payment";
+
+const CHANNEL_LABEL: Record<string, string> = {
+  card: "Card",
+  bank: "Bank app",
+  bank_transfer: "Bank transfer",
+  ussd: "USSD",
+  qr: "QR (bank app)",
+  mobile_money: "Mobile money",
+  apple_pay: "Apple Pay",
+};
+
+// Paystack charge.success (webhook or the customer's return page) for a QR
+// payment. Idempotent: the reference is unique, so only the first call
+// records it. The till that asked for it gets it first; otherwise any till
+// waiting for exactly this amount.
+export async function recordQrPayment(admin: Admin, data: Record<string, any>): Promise<void> {
+  const payCode = String(data.metadata?.pay_code ?? "");
+  if (!/^[a-f0-9]{18}$/.test(payCode)) {
+    console.error("[Inventra] QR payment without a valid pay code:", data.reference);
+    return;
+  }
+  const { data: store } = await admin.from("storefronts").select("org_id").eq("pay_code", payCode).maybeSingle();
+  if (!store) {
+    console.error("[Inventra] QR payment for unknown pay code:", data.reference);
+    return;
+  }
+  const c = data.customer ?? {};
+  const name = [c.first_name, c.last_name].filter(Boolean).join(" ").trim();
+  const email = typeof c.email === "string" && !c.email.endsWith("@royalinventra.com.ng") ? c.email : null;
+  const auth = data.authorization ?? {};
+  const { data: row, error } = await admin
+    .from("incoming_transfers")
+    .insert({
+      org_id: store.org_id,
+      paystack_reference: String(data.reference),
+      amount: Number(data.amount ?? 0) / 100,
+      channel: "qr",
+      sender_name: name || auth.account_name || null,
+      sender_bank: [CHANNEL_LABEL[data.channel] ?? "Online", auth.bank].filter(Boolean).join(" · "),
+      payer_email: email,
+      narration: "Paid by QR code",
+      received_at: data.paid_at ?? new Date().toISOString(),
+    })
+    .select("id, org_id, amount")
+    .single();
+  if (error) {
+    if (error.code === "23505") return; // already recorded (webhook and return page both report it)
+    throw userError(`incoming_transfers insert failed: ${error.message}`);
+  }
+  const waitId = String(data.metadata?.wait_id ?? "");
+  if (/^[0-9a-f-]{36}$/.test(waitId)) {
+    const { data: wait } = await admin.from("transfer_waits").select("amount").eq("id", waitId).eq("org_id", row.org_id).maybeSingle();
+    if (wait && Number(wait.amount) === Number(row.amount) && (await claimTransfer(admin, { id: waitId, org_id: row.org_id }, row.id))) return;
+  }
+  await matchTransferToWait(admin, { id: row.id, org_id: row.org_id, amount: Number(row.amount) });
+}

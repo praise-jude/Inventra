@@ -5,7 +5,7 @@ import { planByKey } from "@/lib/billing-plans";
 import { sendPremiumActivatedEmail, sendSubscriptionCancelledEmail, sendPaymentMethodUpdatedEmail } from "@/lib/email";
 import { addInterval, recordSuccessfulCharge, recordFailedCharge, resolveOrgIdFromWebhookData } from "@/lib/billing-engine";
 import { handleApiPlatformWebhook } from "@/lib/api-platform/billing";
-import { recordIncomingTransfer } from "@/lib/transfers";
+import { QR_PAYMENT_PURPOSE, recordIncomingTransfer, recordQrPayment } from "@/lib/transfers";
 import { applyDebtPayment, DEBT_PAYMENT_PURPOSE } from "@/lib/debt-reminders";
 
 // Paystack signs every webhook with HMAC-SHA512 of the raw body — this is
@@ -92,6 +92,12 @@ async function handleChargeSuccess(admin: ReturnType<typeof createAdminClient>, 
   // come first: it is never a subscription payment.
   if (data.channel === "dedicated_nuban") {
     await recordIncomingTransfer(admin, data);
+    return;
+  }
+
+  // A customer paying a shop by scanning its QR code (till or counter).
+  if (data.metadata?.purpose === QR_PAYMENT_PURPOSE) {
+    await recordQrPayment(admin, data);
     return;
   }
 

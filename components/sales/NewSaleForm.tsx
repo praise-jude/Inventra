@@ -42,6 +42,7 @@ export function NewSaleForm({
   taxRate,
   lockedWarehouseId,
   transferAccount,
+  payCode = null,
 }: {
   warehouses: { id: string; name: string }[];
   taxRate: number;
@@ -51,6 +52,7 @@ export function NewSaleForm({
   lockedWarehouseId?: string | null;
   // The business's own account number (automatic transfer confirmation).
   transferAccount?: TransferAccount | null;
+  payCode?: string | null;
 }) {
   const router = useRouter();
   const flash = useToast();
@@ -70,7 +72,7 @@ export function NewSaleForm({
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferWaitId, setTransferWaitId] = useState<string | null>(null);
-  const autoTransfer = paymentMethod === "bank_transfer" && !!transferAccount;
+  const autoTransfer = paymentMethod === "bank_transfer" && (!!transferAccount || !!payCode);
 
   // Debounced search-as-you-type against the same search_products() RPC the
   // Products admin page uses, instead of loading the whole active catalog
@@ -375,17 +377,18 @@ export function NewSaleForm({
         {error && <p className="mt-3 text-[13px] font-medium text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2.5">
           <Button type="submit" loading={saving} disabled={cart.length === 0}>
-            {saving ? "Recording…" : autoTransfer ? "Wait for transfer" : "Record sale"}
+            {saving ? "Recording…" : autoTransfer ? "Wait for payment" : "Record sale"}
           </Button>
         </div>
       </div>
     </form>
     {showScanner && <BarcodeScannerModal onDetected={handleScanDetected} onClose={() => setShowScanner(false)} />}
     {receiptSaleId && <ReceiptModal saleId={receiptSaleId} onClose={closeReceipt} />}
-    {transferOpen && transferAccount && (
+    {transferOpen && (transferAccount || payCode) && (
       <TransferWaitModal
         amount={Math.round(totals.total * 100) / 100}
-        account={transferAccount}
+        account={transferAccount ?? null}
+        payCode={payCode}
         formatMoney={formatMoney}
         onReceived={handleTransferReceived}
         onClose={() => setTransferOpen(false)}

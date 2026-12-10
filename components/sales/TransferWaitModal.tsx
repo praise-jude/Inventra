@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui/Button";
 import { cancelTransferWait, checkTransferWait, listUnclaimedTransfers, pickTransferForWait, startTransferWait, type TransferAccount, type WaitState } from "@/lib/actions/transfers";
 import type { IncomingTransfer } from "@/lib/transfers";
@@ -13,12 +14,14 @@ const POLL_MS = 3000;
 export function TransferWaitModal({
   amount,
   account,
+  payCode,
   formatMoney,
   onReceived,
   onClose,
 }: {
   amount: number;
-  account: TransferAccount;
+  account: TransferAccount | null;
+  payCode: string | null;
   formatMoney: (n: number) => string;
   onReceived: (waitId: string, transfer: IncomingTransfer) => void;
   onClose: () => void;
@@ -28,6 +31,7 @@ export function TransferWaitModal({
   const [others, setOthers] = useState<IncomingTransfer[] | null>(null);
   const [copied, setCopied] = useState(false);
   const done = useRef(false);
+  const [qr, setQr] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +45,19 @@ export function TransferWaitModal({
 
   const waitId = state?.waitId;
   const waiting = state?.status === "waiting";
+
+  // The customer scans this with their phone camera and pays the exact
+  // amount by card, bank app or USSD; the till hears about it like a transfer.
+  useEffect(() => {
+    if (!payCode || !waitId) return;
+    let cancelled = false;
+    QRCode.toDataURL(`${window.location.origin}/p/${payCode}?w=${waitId}`, { width: 360, margin: 1, errorCorrectionLevel: "M" })
+      .then((url) => !cancelled && setQr(url))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [payCode, waitId]);
   useEffect(() => {
     if (!waitId || !waiting) return;
     const id = setInterval(() => {
@@ -79,6 +96,7 @@ export function TransferWaitModal({
   }
 
   function copy() {
+    if (!account) return;
     void navigator.clipboard?.writeText(account.accountNumber).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
@@ -105,17 +123,33 @@ export function TransferWaitModal({
         ) : (
           <>
             <h2 id="transfer-title" className="text-[13px] font-bold uppercase tracking-wide text-text-2">
-              Ask the customer to transfer exactly
+              Ask the customer to pay exactly
             </h2>
             <div className="mt-1 font-mono text-[32px] font-extrabold tracking-tight">{formatMoney(amount)}</div>
-            <div className="mt-4 rounded-xl border border-border bg-surface-2 p-4">
-              <div className="text-[12px] font-semibold text-muted">{account.bankName}</div>
-              <button type="button" onClick={copy} className="mt-0.5 font-mono text-[26px] font-bold tracking-[0.06em]" aria-label={`Copy account number ${account.accountNumber}`}>
-                {account.accountNumber}
-              </button>
-              <div className="text-[13px] text-text-2">{account.accountName}</div>
-              {copied && <div className="mt-1 text-[12px] font-semibold text-green">Copied</div>}
-            </div>
+            {payCode && (
+              <div className="mt-4 flex items-center gap-4 rounded-xl border border-border p-3">
+                {qr ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={qr} alt="QR code to pay this amount" width={132} height={132} className="h-[132px] w-[132px] shrink-0 rounded-lg bg-white p-1" />
+                ) : (
+                  <div className="h-[132px] w-[132px] shrink-0 animate-pulse rounded-lg bg-surface-2" />
+                )}
+                <div className="text-[13px] text-text-2">
+                  <div className="text-[14px] font-bold text-text">Scan to pay</div>
+                  The customer points their phone camera here and pays this exact amount by card, bank app or USSD.
+                </div>
+              </div>
+            )}
+            {account && (
+              <div className="mt-3 rounded-xl border border-border bg-surface-2 p-4">
+                <div className="text-[12px] font-semibold text-muted">{payCode ? "Or transfer to " : ""}{account.bankName}</div>
+                <button type="button" onClick={copy} className="mt-0.5 font-mono text-[26px] font-bold tracking-[0.06em]" aria-label={`Copy account number ${account.accountNumber}`}>
+                  {account.accountNumber}
+                </button>
+                <div className="text-[13px] text-text-2">{account.accountName}</div>
+                {copied && <div className="mt-1 text-[12px] font-semibold text-green">Copied</div>}
+              </div>
+            )}
             <div className="mt-4 flex items-center gap-2.5 text-[14px] text-text-2" role="status">
               {error ? (
                 <span className="text-red">{error}</span>

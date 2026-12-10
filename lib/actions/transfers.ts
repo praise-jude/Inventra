@@ -32,6 +32,15 @@ export async function getTransferAccount(): Promise<TransferAccount | null> {
   return data ? { accountNumber: data.account_number, accountName: data.account_name, bankName: data.bank_name } : null;
 }
 
+// The code in this business's pay-by-QR links, once its bank is connected
+// (QR payments settle there). Null before that, or before the QR migration.
+export async function getPayCode(): Promise<string | null> {
+  const { org } = await requireProfile();
+  const { data, error } = await createAdminClient().from("storefronts").select("pay_code, subaccount_code").eq("org_id", org.id).maybeSingle();
+  if (error || !data?.subaccount_code) return null;
+  return (data as { pay_code?: string | null }).pay_code ?? null;
+}
+
 // Owner/admin: get the business its own account number. Money settles to the
 // bank already connected on the Online Shop page (Paystack subaccount).
 export async function setupTransferAccount(input: { phone: string }): Promise<TransferAccount> {
@@ -171,15 +180,48 @@ export async function attachTransferToSale(waitId: string, saleId: string): Prom
 export interface TransferRow extends IncomingTransfer {
   sale_id: string | null;
   narration: string | null;
+  channel: "transfer" | "qr";
 }
 
-export async function listRecentTransfers(): Promise<TransferRow[]> {
+export interface PaymentsBoard {
+  rows: TransferRow[];
+  today: { total: number; count: number };
+  last7: { total: number; count: number };
+  month: { total: number; count: number };
+  unlinkedToday: number;
+}
+
+const localDay = (iso: string | Date, tz: string) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+
+// Everything paid into the business by transfer or QR code: running totals
+// (in the business's own time zone) and the latest payments.
+export async function getPaymentsBoard(): Promise<PaymentsBoard> {
   const { org } = await requireAdminProfile();
-  const { data } = await createAdminClient()
-    .from("incoming_transfers")
-    .select("id, amount, sender_name, sender_bank, received_at, sale_id, narration")
-    .eq("org_id", org.id)
-    .order("received_at", { ascending: false })
-    .limit(100);
-  return (data ?? []).map((t) => ({ ...t, amount: Number(t.amount) }));
+  const tz = org.timezone || "Africa/Lagos";
+  const admin = createAdminClient();
+  const since = new Date(Date.now() - 32 * 86_400_000).toISOString();
+  const cols = "id, amount, sender_name, sender_bank, received_at, sale_id, narration";
+  let res = await admin.from("incoming_transfers").select(`${cols}, channel`).eq("org_id", org.id).gte("received_at", since).order("received_at", { ascending: false }).limit(5000);
+  // Before the QR migration there is no channel column: everything is a transfer.
+  if (res.error) res = (await admin.from("incoming_transfers").select(cols).eq("org_id", org.id).gte("received_at", since).order("received_at", { ascending: false }).limit(5000)) as typeof res;
+  let all = (res.data ?? []).map((t) => ({ ...t, amount: Number(t.amount), channel: ((t as { channel?: string }).channel === "qr" ? "qr" : "transfer") as TransferRow["channel"] }));
+  if (all.length === 0) {
+    // Nothing this month: still show the last payments, however old.
+    const older = await admin.from("incoming_transfers").select(cols).eq("org_id", org.id).order("received_at", { ascending: false }).limit(100);
+    all = (older.data ?? []).map((t) => ({ ...t, amount: Number(t.amount), channel: "transfer" as const }));
+  }
+
+  const today = localDay(new Date(), tz);
+  const weekStart = localDay(new Date(Date.now() - 6 * 86_400_000), tz);
+  const month = today.slice(0, 7);
+  const sum = (rows: TransferRow[]) => ({ total: Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100, count: rows.length });
+  const todays = all.filter((r) => localDay(r.received_at, tz) === today);
+  return {
+    rows: all.slice(0, 100),
+    today: sum(todays),
+    last7: sum(all.filter((r) => localDay(r.received_at, tz) >= weekStart)),
+    month: sum(all.filter((r) => localDay(r.received_at, tz).startsWith(month))),
+    unlinkedToday: todays.filter((r) => !r.sale_id).length,
+  };
 }

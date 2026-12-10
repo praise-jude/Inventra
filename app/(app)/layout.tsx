@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ToastProvider } from "@/components/app/ToastProvider";
 import { WorkspaceProvider } from "@/components/app/CurrencyProvider";
 import { PresenceProvider } from "@/components/app/PresenceProvider";
+import { PaymentAlerts } from "@/components/app/PaymentAlerts";
 import { EntitlementsProvider } from "@/components/billing/EntitlementsProvider";
 import { Shell } from "@/components/app/Shell";
 import { getDisabledFlags } from "@/lib/feature-flags-server";
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <WorkspaceProvider currency={org.currency} timezone={org.timezone}>
       <EntitlementsProvider entitlements={entitlements}>
         <ToastProvider>
+          {profile.role !== "warehouse" && !disabledFlags.has("module_bank_transfers") && <PaymentAlerts orgId={profile.org_id} />}
           <PresenceProvider
             userId={profile.id}
             orgId={profile.org_id}
