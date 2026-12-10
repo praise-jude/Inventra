@@ -106,7 +106,7 @@ export function TransfersClient({
       )}
       {board.scope.kind === "branch" && (
         <div className="text-[13px] text-text-2">
-          Showing <b>{board.scope.name}</b>. Payments not yet linked to any sale today are shown too, so you can spot one your customer made.
+          Showing <b>{board.scope.name}</b>, plus payments not yet linked to any branch (counter code, or not yet attached to a sale), so you see money the moment it lands.
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-4">

@@ -299,8 +299,11 @@ export async function getPaymentsBoard(branchFilter?: string | null): Promise<Pa
   let counted: TransferRow[];
   let selected: string | null = null;
   if (myBranch) {
-    counted = all.filter((r) => r.branchId === myBranch);
-    mine = all.filter((r) => r.branchId === myBranch || (!r.branchId && !r.sale_id && localDay(r.received_at, tz) === today));
+    // Their branch's payments plus any not yet tied to a branch (counter
+    // code, or not linked to a sale yet): those may well be theirs, and a
+    // branch should see money as it lands, not only after it's linked.
+    counted = all.filter((r) => r.branchId === myBranch || !r.branchId);
+    mine = counted;
   } else {
     selected = branchFilter === "none" || (branchFilter && branchName.has(branchFilter)) ? branchFilter : null;
     counted = selected === "none" ? all.filter((r) => !r.branchId) : selected ? all.filter((r) => r.branchId === selected) : all;
