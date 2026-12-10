@@ -29,6 +29,9 @@ export async function POST(req: NextRequest) {
 
   const event = body.event;
   const data = body.data ?? {};
+  // One line per notice (no customer details), so a missing payment can be
+  // traced: did Paystack tell us, and what kind of payment was it?
+  console.log(`[Inventra] Paystack webhook: ${event} channel=${data.channel ?? "-"} ref=${data.reference ?? "-"} purpose=${data.metadata?.purpose ?? "-"}`);
   const admin = createAdminClient();
   const reference: string | null = data.reference ?? data.subscription_code ?? null;
   const metadataOrgId: string | null = data.metadata?.org_id ?? null;

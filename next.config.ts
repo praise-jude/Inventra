@@ -50,8 +50,11 @@ const nextConfig: NextConfig = {
   // domain settings used to do.
   async redirects() {
     return [
+      // API calls (Paystack and other webhooks, the mobile app) are served on
+      // either address: a webhook sender doesn't follow redirects, so a
+      // payment notice sent to the bare domain would otherwise be lost.
       {
-        source: "/:path*",
+        source: "/:path((?!api/).*)",
         has: [{ type: "host", value: "royalinventra.com.ng" }],
         destination: "https://www.royalinventra.com.ng/:path*",
         permanent: true,
@@ -59,7 +62,7 @@ const nextConfig: NextConfig = {
       // Plain http (Cloudflare passes the visitor's scheme through the
       // tunnel): send it to the secure address so Google sees one copy.
       {
-        source: "/:path*",
+        source: "/:path((?!api/).*)",
         has: [{ type: "header", key: "x-forwarded-proto", value: "http" }],
         destination: "https://www.royalinventra.com.ng/:path*",
         permanent: true,
