@@ -153,8 +153,8 @@ interface WarehouseStockSummaryRow {
 
 export async function getWarehousesOverview(): Promise<WarehouseOverview[]> {
   const supabase = await createClient();
-  const [{ data: warehouses, error }, { data: summary }] = await Promise.all([
-    supabase
+  const listWarehouses = (hideDeleted: boolean) => {
+    const q = supabase
       .from("warehouses")
       // profiles!warehouses_manager_profile_id_fkey disambiguates against the
       // other profiles<->warehouses relationship (profiles.branch_id) — see
@@ -162,9 +162,12 @@ export async function getWarehousesOverview(): Promise<WarehouseOverview[]> {
       .select(
         "id, name, address, country, state, phone, status, capacity, manager_profile_id, branch_code, branch_code_expires_at, profiles!warehouses_manager_profile_id_fkey(first_name, last_name)",
       )
-      .order("name"),
-    supabase.rpc("get_warehouse_stock_summary"),
-  ]);
+      .order("name");
+    return hideDeleted ? q.is("deleted_at", null) : q;
+  };
+  const [first, { data: summary }] = await Promise.all([listWarehouses(true), supabase.rpc("get_warehouse_stock_summary")]);
+  // Before the branch-delete migration there is no deleted_at column.
+  const { data: warehouses, error } = first.error ? await listWarehouses(false) : first;
   if (error) throw error;
 
   const summaryById = new Map(

@@ -219,30 +219,63 @@ export async function reactivateWarehouse(id: string) {
   });
 }
 
+// Deletes a branch. One with no history is removed completely. One with past
+// sales, stock movements or supply records can't be removed without breaking
+// those records, so it is marked deleted instead: it disappears from the
+// Branches page and every branch list, and old records keep its name.
 export async function deleteWarehouse(id: string) {
-  const { supabase } = await requireAdminOrgId();
+  const { supabase, orgId, userId, role, actorName } = await requireAdminOrgId();
+  const { data: warehouse } = await supabase.from("warehouses").select("name").eq("id", id).eq("org_id", orgId).maybeSingle();
+  if (!warehouse) throw userError("Branch not found.");
 
-  const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("warehouse_id", id);
+  // Products still on sale here must move first (archived ones don't count).
+  const { count } = await supabase.from("products").select("id", { count: "exact", head: true }).eq("warehouse_id", id).is("archived_at", null);
   if ((count ?? 0) > 0) {
     throw userError(`${count} product${count === 1 ? "" : "s"} still assigned to this branch — reassign or transfer them first.`);
   }
 
-  const { error } = await supabase.from("warehouses").delete().eq("id", id);
+  // Staff assigned to this branch lose the assignment either way (the
+  // database sets profiles.branch_id to null), same as a hard delete.
+  const { error } = await supabase.from("warehouses").delete().eq("id", id).eq("org_id", orgId);
+  let kept = false;
   if (error) {
-    logError({ feature: "Branches", action: "deleteWarehouse" }, "branch delete failed", error);
-    // 23503 = foreign_key_violation. Sales/stock_movements/customer_invoices/
-    // debtors/expenses all reference warehouse_id now (branch-isolation
-    // migrations) — the products-only precheck above can't catch those, so
-    // this is the actual backstop rather than a fixed table list that would
-    // drift every time a new table gets warehouse_id.
-    if (error.code === "23503") {
-      throw userError("This branch has sales, stock, or expense history tied to it and can't be deleted — archive it instead.");
+    // 23503 = foreign_key_violation: sales/stock/supply history points here.
+    if (error.code !== "23503") {
+      logError({ feature: "Branches", action: "deleteWarehouse" }, "branch delete failed", error);
+      throw userError("Could not delete the branch.");
     }
-    throw userError("Could not delete the branch.");
+    const { error: softError } = await supabase
+      .from("warehouses")
+      .update({ deleted_at: new Date().toISOString(), status: "inactive", branch_code: null, branch_code_expires_at: null })
+      .eq("id", id)
+      .eq("org_id", orgId);
+    if (softError) {
+      logError({ feature: "Branches", action: "deleteWarehouse" }, "branch soft delete failed", softError);
+      throw userError("This branch has sales, stock, or expense history tied to it and can't be deleted yet — archive it instead.");
+    }
+    await supabase.from("profiles").update({ branch_id: null }).eq("branch_id", id).eq("org_id", orgId);
+    kept = true;
   }
+
   revalidatePath("/inventory/warehouses");
   revalidatePath("/settings/branches");
   revalidatePath("/products");
+
+  await logAudit({
+    orgId,
+    actorId: userId,
+    actorName,
+    actorRole: role,
+    action: "branch.deleted",
+    module: "Branches",
+    entityType: "warehouse",
+    entityId: id,
+    entityLabel: warehouse.name,
+    previousValue: { name: warehouse.name },
+    newValue: kept ? { deleted: true, historyKept: true } : { deleted: true },
+    branchId: null,
+    branchName: warehouse.name,
+  });
 }
 
 export async function transferWarehouseStock(productId: string, toWarehouseId: string, reason?: string) {

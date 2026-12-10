@@ -227,7 +227,7 @@ export async function getPaymentsBoard(branchFilter?: string | null): Promise<Pa
   const [{ data: sales }, { data: waits }, { data: warehouses }] = await Promise.all([
     saleIds.length ? admin.from("sales").select("id, warehouse_id").in("id", saleIds) : Promise.resolve({ data: [] as { id: string; warehouse_id: string | null }[] }),
     waitIds.length ? admin.from("transfer_waits").select("id, created_by").in("id", waitIds) : Promise.resolve({ data: [] as { id: string; created_by: string | null }[] }),
-    admin.from("warehouses").select("id, name").eq("org_id", org.id).order("name"),
+    admin.from("warehouses").select("id, name, status").eq("org_id", org.id).order("name"),
   ]);
   const creators = [...new Set((waits ?? []).map((w) => w.created_by).filter(Boolean))] as string[];
   const { data: staff } = creators.length ? await admin.from("profiles").select("id, branch_id").in("id", creators) : { data: [] as { id: string; branch_id: string | null }[] };
@@ -274,6 +274,8 @@ export async function getPaymentsBoard(branchFilter?: string | null): Promise<Pa
     last7: sum(counted.filter((r) => localDay(r.received_at, tz) >= weekStart)),
     month: sum(counted.filter((r) => localDay(r.received_at, tz).startsWith(month))),
     unlinkedToday: mine.filter((r) => !r.sale_id && localDay(r.received_at, tz) === today).length,
-    scope: myBranch ? { kind: "branch", name: branchName.get(myBranch) ?? "Your branch" } : { kind: "all", branches: warehouses ?? [], selected },
+    scope: myBranch
+      ? { kind: "branch", name: branchName.get(myBranch) ?? "Your branch" }
+      : { kind: "all", branches: (warehouses ?? []).filter((w) => w.status === "active" || w.id === selected).map((w) => ({ id: w.id, name: w.name })), selected },
   };
 }

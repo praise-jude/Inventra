@@ -75,7 +75,7 @@ export function WarehousesClient({
   }
 
   async function handleDelete(warehouse: WarehouseOverview) {
-    if (!window.confirm(`Permanently delete "${warehouse.name}"? This can't be undone.`)) return;
+    if (!window.confirm(`Delete "${warehouse.name}"? It disappears from your branches for good. Its past sales and stock records stay in your reports.`)) return;
     setBusyId(warehouse.id);
     try {
       await deleteWarehouse(warehouse.id);
