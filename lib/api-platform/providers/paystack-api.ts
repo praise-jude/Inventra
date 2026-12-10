@@ -146,3 +146,15 @@ export async function createDedicatedAccount(key: string, input: { customerCode:
     }),
   });
 }
+
+// For checking a shop's account number for payments ourselves, when a
+// webhook was lost: the customer's numeric id, then its recent successes.
+export async function getCustomerId(key: string, customerCode: string): Promise<number> {
+  const c = await call<{ id: number }>(key, `/customer/${encodeURIComponent(customerCode)}`);
+  return c.id;
+}
+
+export async function listSuccessfulTransactions(key: string, input: { customerId: number; fromIso: string }): Promise<Record<string, unknown>[]> {
+  const q = new URLSearchParams({ customer: String(input.customerId), status: "success", from: input.fromIso, perPage: "100" });
+  return call<Record<string, unknown>[]>(key, `/transaction?${q}`);
+}

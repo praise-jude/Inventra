@@ -6,7 +6,7 @@ import { requireAdminProfile, requireProfile } from "@/lib/queries/session";
 import { logAudit } from "@/lib/actions/audit";
 import { createDedicatedAccount, paystackKeyFor, upsertDvaCustomer } from "@/lib/api-platform/providers/paystack-api";
 import { normalizePhone } from "@/lib/api-platform/validate";
-import { claimEarlyTransfer, claimTransfer, EARLY_TRANSFER_MINUTES, type IncomingTransfer } from "@/lib/transfers";
+import { claimEarlyTransfer, claimTransfer, EARLY_TRANSFER_MINUTES, syncTransfersFromPaystack, type IncomingTransfer } from "@/lib/transfers";
 import { userError } from "@/lib/user-error";
 
 export interface TransferAccount {
@@ -138,6 +138,8 @@ export async function startTransferWait(amount: number): Promise<WaitState> {
 
 export async function checkTransferWait(waitId: string): Promise<WaitState> {
   const { org } = await requireTill();
+  // Ask Paystack too (every 15 s at most), in case its notice was lost.
+  await syncTransfersFromPaystack(createAdminClient(), org.id);
   return readWait(waitId, org.id);
 }
 
@@ -187,6 +189,7 @@ export async function approveTransferWaitManually(waitId: string): Promise<{ amo
 // Transfers nobody has claimed yet (e.g. the customer sent a rounded amount).
 export async function listUnclaimedTransfers(): Promise<IncomingTransfer[]> {
   const { org } = await requireTill();
+  await syncTransfersFromPaystack(createAdminClient(), org.id, 5_000);
   const { data } = await createAdminClient()
     .from("incoming_transfers")
     .select("id, amount, sender_name, sender_bank, received_at")
@@ -248,6 +251,7 @@ export async function getPaymentsBoard(branchFilter?: string | null): Promise<Pa
   const myBranch = !isAdmin ? ((profile as { branch_id?: string | null }).branch_id ?? null) : null;
   const tz = org.timezone || "Africa/Lagos";
   const admin = createAdminClient();
+  await syncTransfersFromPaystack(admin, org.id, 30_000);
   const since = new Date(Date.now() - 32 * 86_400_000).toISOString();
   const cols = "id, amount, sender_name, sender_bank, received_at, sale_id, wait_id, narration";
   let res = await admin.from("incoming_transfers").select(`${cols}, channel`).eq("org_id", org.id).gte("received_at", since).order("received_at", { ascending: false }).limit(5000);

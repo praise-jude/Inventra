@@ -357,6 +357,22 @@ function checkJobs() {
   report("jobs", "Scheduled jobs", worst, lines.join(" · "));
 }
 
+// Payments into businesses' account numbers: ask Paystack directly every
+// run, so a payment whose webhook got lost still shows up within 2 minutes.
+async function syncPayments() {
+  const title = "Payments check with Paystack";
+  if (!appEnv.CRON_SECRET) return report("payments", title, "warn", "No cron secret found; can't check.");
+  try {
+    const r = await fetch(`${LOCAL}/api/cron/transfers-sync`, { headers: { authorization: `Bearer ${appEnv.CRON_SECRET}` }, signal: AbortSignal.timeout(120_000) });
+    const body = r.ok ? await r.json() : null;
+    if (!body) return report("payments", title, "warn", `Couldn't check (answer ${r.status}).`);
+    if (body.added > 0) logRepair(`Found ${body.added} payment${body.added === 1 ? "" : "s"} at Paystack that its notice hadn't delivered, and recorded ${body.added === 1 ? "it" : "them"}`);
+    report("payments", title, body.added > 0 ? "fixed" : "ok", body.added > 0 ? `Recorded ${body.added} missed payment${body.added === 1 ? "" : "s"}.` : `Up to date (${body.businesses} account number${body.businesses === 1 ? "" : "s"} checked).`);
+  } catch {
+    report("payments", title, "warn", "Couldn't check (the website didn't answer).");
+  }
+}
+
 async function everyTenMinutes() {
   if (!requested && minsSince(st.lastSlow) < 10) {
     for (const k of ["alerts", "errors"]) if (st.lastChecks?.[k]) st.checks[k] = st.lastChecks[k];
@@ -439,7 +455,7 @@ async function telegram(text) {
   }).catch(() => {});
 }
 
-for (const step of [checkSiteAndDatabase, checkPublicAddress, checkMemory, checkJobs, everyTenMinutes, housekeepingDaily]) {
+for (const step of [checkSiteAndDatabase, checkPublicAddress, checkMemory, checkJobs, syncPayments, everyTenMinutes, housekeepingDaily]) {
   try {
     await step();
   } catch (err) {

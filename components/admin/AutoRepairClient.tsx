@@ -18,7 +18,7 @@ const STATUS: Record<CheckStatus, { label: string; color: string; bg: string; ic
   off: { label: "Switched off", color: "var(--muted)", bg: "var(--surface-2)", icon: "–" },
 };
 
-const ORDER = ["site", "database", "pages", "public", "memory", "jobs", "alerts", "errors", "cleanup"];
+const ORDER = ["site", "database", "pages", "public", "memory", "jobs", "payments", "alerts", "errors", "cleanup"];
 
 function ago(iso: string | null, nowMs: number): string {
   if (!iso) return "never";

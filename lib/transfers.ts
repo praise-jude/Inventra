@@ -1,6 +1,7 @@
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import { userError } from "@/lib/user-error";
+import { getCustomerId, listSuccessfulTransactions } from "@/lib/api-platform/providers/paystack-api";
 
 type Admin = ReturnType<typeof createAdminClient>;
 
@@ -189,4 +190,47 @@ export async function recordQrPayment(admin: Admin, data: Record<string, any>): 
     if (wait && Number(wait.amount) === Number(row.amount) && (await claimTransfer(admin, { id: waitId, org_id: row.org_id }, row.id))) return;
   }
   await matchTransferToWait(admin, { id: row.id, org_id: row.org_id, amount: Number(row.amount) });
+}
+
+// ---------------------------------------------------------------------------
+// Asking Paystack ourselves (when its webhook didn't reach us)
+
+const lastSync = new Map<string, number>();
+const customerIds = new Map<string, number>();
+
+// Looks up the business's recent transfers into its account number at
+// Paystack and records any we never heard about (same as the webhook would;
+// already-recorded ones are skipped). Throttled per business so the till's
+// 3-second polling asks Paystack at most every `minGapMs`.
+export async function syncTransfersFromPaystack(admin: Admin, orgId: string, minGapMs = 15_000): Promise<number> {
+  const now = Date.now();
+  if (now - (lastSync.get(orgId) ?? 0) < minGapMs) return 0;
+  lastSync.set(orgId, now);
+  const key = process.env.PAYSTACK_SECRET_KEY;
+  if (!key) return 0;
+  const { data: acct } = await admin.from("transfer_accounts").select("paystack_customer_code").eq("org_id", orgId).eq("active", true).maybeSingle();
+  if (!acct) return 0;
+  try {
+    let customerId = customerIds.get(acct.paystack_customer_code);
+    if (!customerId) {
+      customerId = await getCustomerId(key, acct.paystack_customer_code);
+      customerIds.set(acct.paystack_customer_code, customerId);
+    }
+    const txs = (await listSuccessfulTransactions(key, { customerId, fromIso: new Date(now - 3 * 86_400_000).toISOString() })).filter((t) => t.channel === "dedicated_nuban");
+    if (!txs.length) return 0;
+    const refs = txs.map((t) => String(t.reference));
+    const { data: known } = await admin.from("incoming_transfers").select("paystack_reference").in("paystack_reference", refs);
+    const have = new Set((known ?? []).map((k) => k.paystack_reference));
+    let added = 0;
+    for (const t of txs) {
+      if (have.has(String(t.reference))) continue;
+      await recordIncomingTransfer(admin, t as Record<string, any>);
+      added++;
+    }
+    if (added) console.log(`[Inventra] Recorded ${added} transfer(s) found by asking Paystack (webhook missed) for org ${orgId}`);
+    return added;
+  } catch (err) {
+    console.error("[Inventra] Paystack transfer check failed:", orgId, err);
+    return 0;
+  }
 }
