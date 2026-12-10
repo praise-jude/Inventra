@@ -181,6 +181,8 @@ export interface TransferRow extends IncomingTransfer {
   sale_id: string | null;
   narration: string | null;
   channel: "transfer" | "qr";
+  branchId: string | null;
+  branchName: string | null;
 }
 
 export interface PaymentsBoard {
@@ -189,39 +191,89 @@ export interface PaymentsBoard {
   last7: { total: number; count: number };
   month: { total: number; count: number };
   unlinkedToday: number;
+  // Owner/admin: every branch, with a filter. Branch staff: their branch only.
+  scope: { kind: "all"; branches: { id: string; name: string }[]; selected: string | null } | { kind: "branch"; name: string };
 }
 
 const localDay = (iso: string | Date, tz: string) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
-// Everything paid into the business by transfer or QR code: running totals
-// (in the business's own time zone) and the latest payments.
-export async function getPaymentsBoard(): Promise<PaymentsBoard> {
-  const { org } = await requireAdminProfile();
+// Everything paid into the business by transfer or QR code, with running
+// totals in the business's own time zone. Each payment belongs to the branch
+// of the sale it paid for, or else the branch of the till that waited for
+// it; counter-code payments not yet linked to a sale belong to no branch.
+// Branch staff see their own branch (plus today's unlinked payments, so they
+// can spot one their customer made); owners/admins see all and can filter.
+export async function getPaymentsBoard(branchFilter?: string | null): Promise<PaymentsBoard> {
+  const { profile, org } = await requireTill();
+  const isAdmin = ["owner", "admin"].includes(profile.role);
+  const myBranch = !isAdmin ? ((profile as { branch_id?: string | null }).branch_id ?? null) : null;
   const tz = org.timezone || "Africa/Lagos";
   const admin = createAdminClient();
   const since = new Date(Date.now() - 32 * 86_400_000).toISOString();
-  const cols = "id, amount, sender_name, sender_bank, received_at, sale_id, narration";
+  const cols = "id, amount, sender_name, sender_bank, received_at, sale_id, wait_id, narration";
   let res = await admin.from("incoming_transfers").select(`${cols}, channel`).eq("org_id", org.id).gte("received_at", since).order("received_at", { ascending: false }).limit(5000);
   // Before the QR migration there is no channel column: everything is a transfer.
   if (res.error) res = (await admin.from("incoming_transfers").select(cols).eq("org_id", org.id).gte("received_at", since).order("received_at", { ascending: false }).limit(5000)) as typeof res;
-  let all = (res.data ?? []).map((t) => ({ ...t, amount: Number(t.amount), channel: ((t as { channel?: string }).channel === "qr" ? "qr" : "transfer") as TransferRow["channel"] }));
-  if (all.length === 0) {
+  let raw = res.data ?? [];
+  if (raw.length === 0) {
     // Nothing this month: still show the last payments, however old.
-    const older = await admin.from("incoming_transfers").select(cols).eq("org_id", org.id).order("received_at", { ascending: false }).limit(100);
-    all = (older.data ?? []).map((t) => ({ ...t, amount: Number(t.amount), channel: "transfer" as const }));
+    raw = ((await admin.from("incoming_transfers").select(cols).eq("org_id", org.id).order("received_at", { ascending: false }).limit(100)).data ?? []) as typeof raw;
   }
 
+  // Which branch each payment belongs to.
+  const saleIds = [...new Set(raw.map((r) => r.sale_id).filter(Boolean))] as string[];
+  const waitIds = [...new Set(raw.map((r) => r.wait_id).filter(Boolean))] as string[];
+  const [{ data: sales }, { data: waits }, { data: warehouses }] = await Promise.all([
+    saleIds.length ? admin.from("sales").select("id, warehouse_id").in("id", saleIds) : Promise.resolve({ data: [] as { id: string; warehouse_id: string | null }[] }),
+    waitIds.length ? admin.from("transfer_waits").select("id, created_by").in("id", waitIds) : Promise.resolve({ data: [] as { id: string; created_by: string | null }[] }),
+    admin.from("warehouses").select("id, name").eq("org_id", org.id).order("name"),
+  ]);
+  const creators = [...new Set((waits ?? []).map((w) => w.created_by).filter(Boolean))] as string[];
+  const { data: staff } = creators.length ? await admin.from("profiles").select("id, branch_id").in("id", creators) : { data: [] as { id: string; branch_id: string | null }[] };
+  const saleBranch = new Map((sales ?? []).map((x) => [x.id, x.warehouse_id]));
+  const staffBranch = new Map((staff ?? []).map((x) => [x.id, x.branch_id]));
+  const waitBranch = new Map((waits ?? []).map((w) => [w.id, w.created_by ? (staffBranch.get(w.created_by) ?? null) : null]));
+  const branchName = new Map((warehouses ?? []).map((w) => [w.id, w.name]));
+
   const today = localDay(new Date(), tz);
+  const all: TransferRow[] = raw.map((t) => {
+    const branchId = (t.sale_id ? saleBranch.get(t.sale_id) : null) ?? (t.wait_id ? waitBranch.get(t.wait_id) : null) ?? null;
+    return {
+      id: t.id,
+      amount: Number(t.amount),
+      sender_name: t.sender_name,
+      sender_bank: t.sender_bank,
+      received_at: t.received_at,
+      sale_id: t.sale_id,
+      narration: t.narration,
+      channel: (t as { channel?: string }).channel === "qr" ? "qr" : "transfer",
+      branchId,
+      branchName: branchId ? (branchName.get(branchId) ?? null) : null,
+    };
+  });
+
+  let mine: TransferRow[];
+  let counted: TransferRow[];
+  let selected: string | null = null;
+  if (myBranch) {
+    counted = all.filter((r) => r.branchId === myBranch);
+    mine = all.filter((r) => r.branchId === myBranch || (!r.branchId && !r.sale_id && localDay(r.received_at, tz) === today));
+  } else {
+    selected = branchFilter === "none" || (branchFilter && branchName.has(branchFilter)) ? branchFilter : null;
+    counted = selected === "none" ? all.filter((r) => !r.branchId) : selected ? all.filter((r) => r.branchId === selected) : all;
+    mine = counted;
+  }
+
   const weekStart = localDay(new Date(Date.now() - 6 * 86_400_000), tz);
   const month = today.slice(0, 7);
   const sum = (rows: TransferRow[]) => ({ total: Math.round(rows.reduce((a, r) => a + r.amount, 0) * 100) / 100, count: rows.length });
-  const todays = all.filter((r) => localDay(r.received_at, tz) === today);
   return {
-    rows: all.slice(0, 100),
-    today: sum(todays),
-    last7: sum(all.filter((r) => localDay(r.received_at, tz) >= weekStart)),
-    month: sum(all.filter((r) => localDay(r.received_at, tz).startsWith(month))),
-    unlinkedToday: todays.filter((r) => !r.sale_id).length,
+    rows: mine.slice(0, 100),
+    today: sum(counted.filter((r) => localDay(r.received_at, tz) === today)),
+    last7: sum(counted.filter((r) => localDay(r.received_at, tz) >= weekStart)),
+    month: sum(counted.filter((r) => localDay(r.received_at, tz).startsWith(month))),
+    unlinkedToday: mine.filter((r) => !r.sale_id && localDay(r.received_at, tz) === today).length,
+    scope: myBranch ? { kind: "branch", name: branchName.get(myBranch) ?? "Your branch" } : { kind: "all", branches: warehouses ?? [], selected },
   };
 }

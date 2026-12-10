@@ -13,6 +13,7 @@ import { errorMessage } from "@/lib/user-error";
 
 export function TransfersClient({
   orgId,
+  isAdmin,
   account,
   board,
   payCode,
@@ -20,6 +21,7 @@ export function TransfersClient({
   settlementBank,
 }: {
   orgId: string;
+  isAdmin: boolean;
   account: TransferAccount | null;
   board: PaymentsBoard;
   payCode: string | null;
@@ -85,6 +87,28 @@ export function TransfersClient({
         <span className={`inline-block h-2.5 w-2.5 rounded-full ${live ? "animate-pulse bg-green" : "bg-border"}`} aria-hidden="true" />
         <span className={live ? "text-green" : "text-muted"}>{live ? "Live: new payments appear here instantly" : "Connecting…"}</span>
       </div>
+      {board.scope.kind === "all" && board.scope.branches.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Branch">
+          {[{ id: null as string | null, name: "All branches" }, ...board.scope.branches, { id: "none", name: "Not linked to a branch" }].map((b) => {
+            const active = board.scope.kind === "all" && board.scope.selected === b.id;
+            return (
+              <Link
+                key={b.id ?? "all"}
+                href={b.id ? `/transfers?branch=${b.id}` : "/transfers"}
+                aria-current={active ? "true" : undefined}
+                className={`rounded-full border px-3 py-1 text-[12.5px] font-semibold ${active ? "border-accent bg-accent-weak text-accent-text" : "border-border text-text-2"}`}
+              >
+                {b.name}
+              </Link>
+            );
+          })}
+        </div>
+      )}
+      {board.scope.kind === "branch" && (
+        <div className="text-[13px] text-text-2">
+          Showing <b>{board.scope.name}</b>. Payments not yet linked to any sale today are shown too, so you can spot one your customer made.
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-4">
         {stat("Received today", board.today, true)}
         {stat("Last 7 days", board.last7)}
@@ -97,7 +121,20 @@ export function TransfersClient({
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        {account ? (
+        {!isAdmin ? (
+          account ? (
+            <div className={card}>
+              <div className="text-[12px] font-bold uppercase tracking-wide text-text-2">Account number for customers</div>
+              <div className="mt-2 font-mono text-[28px] font-extrabold tracking-[0.06em]">{account.accountNumber}</div>
+              <div className="text-[14px] text-text-2">
+                {account.bankName} · {account.accountName}
+              </div>
+              <p className="mt-3 text-[13px] text-muted">
+                At the till, choose <b>Bank Transfer</b> and press <b>Wait for payment</b>: the sale is recorded as soon as the bank confirms the exact amount.
+              </p>
+            </div>
+          ) : null
+        ) : account ? (
           <div className={card}>
             <div className="text-[12px] font-bold uppercase tracking-wide text-text-2">Your account number for customers</div>
             <div className="mt-2 font-mono text-[28px] font-extrabold tracking-[0.06em]">{account.accountNumber}</div>
@@ -146,6 +183,7 @@ export function TransfersClient({
                   <th className="py-2 pr-3">When</th>
                   <th className="py-2 pr-3">From</th>
                   <th className="py-2 pr-3">How</th>
+                  {isAdmin && <th className="py-2 pr-3">Branch</th>}
                   <th className="py-2 pr-3 text-right">Amount</th>
                   <th className="py-2">Sale</th>
                 </tr>
@@ -159,6 +197,7 @@ export function TransfersClient({
                       <span className="font-semibold">{t.channel === "qr" ? "QR code" : "Transfer"}</span>
                       {t.sender_bank && <span className="block text-[11.5px] text-muted">{t.sender_bank}</span>}
                     </td>
+                    {isAdmin && <td className="py-2 pr-3">{t.branchName ?? <span className="text-muted">—</span>}</td>}
                     <td className="py-2 pr-3 text-right font-mono font-semibold">{formatMoney(t.amount)}</td>
                     <td className="py-2">
                       {t.sale_id ? (
