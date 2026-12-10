@@ -70,7 +70,19 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Lets Cloudflare (and only Cloudflare) keep a shop's front page for
+      // 60 seconds, so prices and stock are never older than that. Browsers
+      // still get Next's own no-store Cache-Control. Only the front page:
+      // order and Scan & Go pages must stay live. Skipped for the app
+      // router's data requests so they are never stored as the page itself.
+      {
+        source: "/shop/:slug",
+        missing: [{ type: "header", key: "rsc" }],
+        headers: [{ key: "Cloudflare-CDN-Cache-Control", value: "max-age=60" }],
+      },
+    ];
   },
 };
 
