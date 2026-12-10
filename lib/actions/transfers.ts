@@ -146,6 +146,44 @@ export async function cancelTransferWait(waitId: string): Promise<void> {
   await createAdminClient().from("transfer_waits").update({ status: "cancelled" }).eq("id", waitId).eq("org_id", org.id).eq("status", "waiting");
 }
 
+// The cashier can see the money arrived (bank alert or app) but the bank's
+// confirmation hasn't reached us: they approve it themselves. Recorded in
+// the audit log with their name; the sale notes say it wasn't bank-confirmed.
+export async function approveTransferWaitManually(waitId: string): Promise<{ amount: number; approvedBy: string }> {
+  const { profile, org } = await requireTill();
+  const admin = createAdminClient();
+  const { data: won } = await admin
+    .from("transfer_waits")
+    .update({ status: "received" })
+    .eq("id", waitId)
+    .eq("org_id", org.id)
+    .eq("status", "waiting")
+    .select("id, amount");
+  if (!won?.length) {
+    const current = await readWait(waitId, org.id);
+    if (current.status === "received") throw userError("This payment was already confirmed.");
+    throw userError("This payment request has ended. Start it again.");
+  }
+  const amount = Number(won[0].amount);
+  const approvedBy = `${profile.first_name} ${profile.last_name}`.trim() || "staff";
+  const { data: branch } = profile.branch_id ? await admin.from("warehouses").select("name").eq("id", profile.branch_id).maybeSingle() : { data: null };
+  void logAudit({
+    orgId: org.id,
+    actorId: profile.id,
+    actorName: approvedBy,
+    actorRole: profile.role,
+    action: "transfers.payment_approved_manually",
+    module: "Sales",
+    entityType: "transfer_wait",
+    entityId: waitId,
+    entityLabel: `Payment of ${amount} approved without bank confirmation`,
+    newValue: { amount },
+    branchId: profile.branch_id ?? null,
+    branchName: branch?.name ?? null,
+  });
+  return { amount, approvedBy };
+}
+
 // Transfers nobody has claimed yet (e.g. the customer sent a rounded amount).
 export async function listUnclaimedTransfers(): Promise<IncomingTransfer[]> {
   const { org } = await requireTill();

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/Button";
-import { cancelTransferWait, checkTransferWait, listUnclaimedTransfers, pickTransferForWait, startTransferWait, type TransferAccount, type WaitState } from "@/lib/actions/transfers";
+import { approveTransferWaitManually, cancelTransferWait, checkTransferWait, listUnclaimedTransfers, pickTransferForWait, startTransferWait, type TransferAccount, type WaitState } from "@/lib/actions/transfers";
 import type { IncomingTransfer } from "@/lib/transfers";
 import { errorMessage } from "@/lib/user-error";
 
@@ -23,7 +23,7 @@ export function TransferWaitModal({
   account: TransferAccount | null;
   payCode: string | null;
   formatMoney: (n: number) => string;
-  onReceived: (waitId: string, transfer: IncomingTransfer) => void;
+  onReceived: (waitId: string, transfer: IncomingTransfer, approvedBy?: string) => void;
   onClose: () => void;
 }) {
   const [state, setState] = useState<WaitState | null>(null);
@@ -79,6 +79,22 @@ export function TransferWaitModal({
   async function close() {
     if (state?.status === "waiting") await cancelTransferWait(state.waitId).catch(() => {});
     onClose();
+  }
+
+  const [approving, setApproving] = useState(false);
+  async function approve() {
+    if (!state) return;
+    if (!window.confirm(`Only approve if you can see ${formatMoney(amount)} in the business account (bank alert or bank app). This is recorded with your name.`)) return;
+    setApproving(true);
+    setError(null);
+    try {
+      const res = await approveTransferWaitManually(state.waitId);
+      done.current = true;
+      onReceived(state.waitId, { id: "manual", amount: res.amount, sender_name: null, sender_bank: null, received_at: new Date().toISOString() }, res.approvedBy);
+    } catch (e) {
+      setError(errorMessage(e, "Could not approve the payment."));
+      setApproving(false);
+    }
   }
 
   async function showOthers() {
@@ -188,11 +204,15 @@ export function TransferWaitModal({
               </div>
             )}
 
-            <div className="mt-5 flex justify-end">
-              <Button type="button" variant="secondary" onClick={close}>
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2">
+              <Button type="button" onClick={approve} loading={approving} disabled={!state || state.status !== "waiting"}>
+                ✓ Payment received: approve
+              </Button>
+              <Button type="button" variant="secondary" onClick={close} disabled={approving}>
                 Cancel
               </Button>
             </div>
+            <p className="mt-2 text-[11.5px] text-muted">Approve only when you can see the money in the account. Approvals are recorded with your name.</p>
           </>
         )}
       </div>

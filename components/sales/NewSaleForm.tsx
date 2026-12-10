@@ -190,12 +190,20 @@ export function NewSaleForm({
 
   // Stable identity: the modal's effect depends on it.
   const handleTransferReceived = useCallback(
-    (waitId: string, transfer: IncomingTransfer) => {
+    (waitId: string, transfer: IncomingTransfer, approvedBy?: string) => {
       setTransferWaitId(waitId);
-      setTimeout(() => {
-        setTransferOpen(false);
-        void submitSale(waitId, `Transfer confirmed: ${formatMoney(transfer.amount)} from ${transfer.sender_name || "customer"}`);
-      }, 1200);
+      setTimeout(
+        () => {
+          setTransferOpen(false);
+          void submitSale(
+            waitId,
+            approvedBy
+              ? `Payment of ${formatMoney(transfer.amount)} approved by ${approvedBy} (not confirmed by the bank)`
+              : `Transfer confirmed: ${formatMoney(transfer.amount)} from ${transfer.sender_name || "customer"}`,
+          );
+        },
+        approvedBy ? 0 : 1200,
+      );
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [cart, warehouseId, paymentMethod, notes],
