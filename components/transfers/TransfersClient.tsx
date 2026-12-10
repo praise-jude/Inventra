@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useWorkspace } from "@/components/app/CurrencyProvider";
 import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
-import { setupTransferAccount, type PaymentsBoard, type TransferAccount } from "@/lib/actions/transfers";
+import { linkPaymentToSale, listLinkableSales, setupTransferAccount, type LinkableSale, type PaymentsBoard, type TransferAccount } from "@/lib/actions/transfers";
 import { createClient } from "@/lib/supabase/client";
 import { errorMessage } from "@/lib/user-error";
 
@@ -205,7 +205,7 @@ export function TransfersClient({
                           View sale
                         </Link>
                       ) : (
-                        <span className="rounded-full bg-amber-weak px-2 py-0.5 text-[11.5px] font-semibold text-amber">Not linked</span>
+                        <LinkToSale transferId={t.id} amount={t.amount} formatMoney={formatMoney} onLinked={() => router.refresh()} />
                       )}
                     </td>
                   </tr>
@@ -277,6 +277,83 @@ ${account ? `<p>Or transfer to ${esc(account.bankName)}</p><div class="acct">${e
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// "Not linked" payment: pick the sale it paid for (closest amount first).
+function LinkToSale({ transferId, amount, formatMoney, onLinked }: { transferId: string; amount: number; formatMoney: (n: number) => string; onLinked: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [sales, setSales] = useState<LinkableSale[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function show() {
+    setOpen(true);
+    setError(null);
+    try {
+      setSales(await listLinkableSales(transferId));
+    } catch (e) {
+      setError(errorMessage(e, "Could not load sales."));
+    }
+  }
+
+  async function link(s: LinkableSale) {
+    if (Math.abs(s.total - amount) > 0.01 && !window.confirm(`This payment is ${formatMoney(amount)} but the sale is ${formatMoney(s.total)}. Link them anyway?`)) return;
+    setBusy(s.id);
+    setError(null);
+    try {
+      await linkPaymentToSale(transferId, s.id);
+      setOpen(false);
+      onLinked();
+    } catch (e) {
+      setError(errorMessage(e, "Could not link the payment."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (!open) {
+    return (
+      <div className="flex items-center gap-2">
+        <span className="rounded-full bg-amber-weak px-2 py-0.5 text-[11.5px] font-semibold text-amber">Not linked</span>
+        <Button variant="secondary" onClick={show}>
+          Link to sale
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <div className="min-w-[280px] rounded-xl border border-border bg-surface-2 p-2.5">
+      <div className="mb-1.5 flex items-center justify-between text-[12px] font-semibold text-text-2">
+        Which sale was this payment for?
+        <button type="button" onClick={() => setOpen(false)} className="text-muted" aria-label="Close">
+          ✕
+        </button>
+      </div>
+      {error && <p className="mb-1.5 text-[12px] text-red">{error}</p>}
+      {sales === null && !error ? (
+        <p className="text-[12.5px] text-muted">Loading…</p>
+      ) : sales && sales.length === 0 ? (
+        <p className="text-[12.5px] text-muted">No unpaid sales in the last 7 days. Record the sale first, then link it.</p>
+      ) : (
+        <ul className="flex max-h-64 flex-col gap-1 overflow-y-auto">
+          {(sales ?? []).map((x) => (
+            <li key={x.id} className="flex items-center justify-between gap-2 rounded-lg bg-surface px-2.5 py-1.5 text-[12.5px]">
+              <span>
+                <span className={`font-mono font-semibold ${Math.abs(x.total - amount) <= 0.01 ? "text-green" : ""}`}>{formatMoney(x.total)}</span> · {x.customer}
+                <span className="block text-[11px] text-muted">
+                  {new Date(x.createdAt).toLocaleString()}
+                  {x.branch ? ` · ${x.branch}` : ""}
+                </span>
+              </span>
+              <Button onClick={() => link(x)} loading={busy === x.id} disabled={!!busy}>
+                Link
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

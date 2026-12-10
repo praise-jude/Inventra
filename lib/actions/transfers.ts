@@ -186,6 +186,73 @@ export async function approveTransferWaitManually(waitId: string): Promise<{ amo
   return { amount, approvedBy };
 }
 
+export interface LinkableSale {
+  id: string;
+  total: number;
+  createdAt: string;
+  customer: string;
+  branch: string | null;
+}
+
+// Recent sales a payment could belong to: last 7 days, not already paid by a
+// linked payment, closest amount first. Branch staff see their branch only.
+export async function listLinkableSales(transferId: string): Promise<LinkableSale[]> {
+  const { profile, org } = await requireTill();
+  const admin = createAdminClient();
+  const { data: t } = await admin.from("incoming_transfers").select("amount").eq("id", transferId).eq("org_id", org.id).maybeSingle();
+  if (!t) throw userError("Payment not found.");
+  const isAdmin = ["owner", "admin"].includes(profile.role);
+  let q = admin
+    .from("sales")
+    .select("id, total, created_at, walk_in_name, warehouse_id, customers(name), warehouses(name)")
+    .eq("org_id", org.id)
+    .gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(200);
+  if (!isAdmin && profile.branch_id) q = q.eq("warehouse_id", profile.branch_id);
+  const { data: sales } = await q;
+  const ids = (sales ?? []).map((x) => x.id);
+  const { data: taken } = ids.length ? await admin.from("incoming_transfers").select("sale_id").in("sale_id", ids) : { data: [] as { sale_id: string | null }[] };
+  const used = new Set((taken ?? []).map((x) => x.sale_id));
+  const amount = Number(t.amount);
+  return (sales ?? [])
+    .filter((x) => !used.has(x.id))
+    .map((x) => {
+      const rel = x as unknown as { customers: { name: string } | null; warehouses: { name: string } | null };
+      return { id: x.id, total: Number(x.total), createdAt: x.created_at, customer: rel.customers?.name || x.walk_in_name || "Walk-in customer", branch: rel.warehouses?.name ?? null };
+    })
+    .sort((a, b) => Math.abs(a.total - amount) - Math.abs(b.total - amount) || b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 15);
+}
+
+// Joins a payment to the sale it paid for (Payments page). Recorded in the
+// audit log; a payment can be linked once.
+export async function linkPaymentToSale(transferId: string, saleId: string): Promise<void> {
+  const { profile, org } = await requireTill();
+  const admin = createAdminClient();
+  const isAdmin = ["owner", "admin"].includes(profile.role);
+  const { data: sale } = await admin.from("sales").select("id, total, warehouse_id").eq("id", saleId).eq("org_id", org.id).maybeSingle();
+  if (!sale) throw userError("Sale not found.");
+  if (!isAdmin && profile.branch_id && sale.warehouse_id !== profile.branch_id) throw userError("That sale belongs to another branch.");
+  const { data: won } = await admin.from("incoming_transfers").update({ sale_id: saleId }).eq("id", transferId).eq("org_id", org.id).is("sale_id", null).select("amount");
+  if (!won?.length) throw userError("This payment is already linked to a sale.");
+  const actorName = `${profile.first_name} ${profile.last_name}`.trim() || "staff";
+  void logAudit({
+    orgId: org.id,
+    actorId: profile.id,
+    actorName,
+    actorRole: profile.role,
+    action: "transfers.payment_linked",
+    module: "Sales",
+    entityType: "sale",
+    entityId: saleId,
+    entityLabel: `Payment of ${Number(won[0].amount)} linked to a sale of ${Number(sale.total)}`,
+    newValue: { transferId, saleId },
+    branchId: sale.warehouse_id ?? null,
+  });
+  revalidatePath("/transfers");
+}
+
 // Transfers nobody has claimed yet (e.g. the customer sent a rounded amount).
 export async function listUnclaimedTransfers(): Promise<IncomingTransfer[]> {
   const { org } = await requireTill();
