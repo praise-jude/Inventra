@@ -31,7 +31,7 @@ export async function notifyShopOrderPaid(admin: Admin, orderId: string): Promis
     const detail = [
       `${o.customer_name}, ${o.customer_phone}`,
       ...lines,
-      o.delivery_address ? `Deliver to: ${o.delivery_address}` : "Pick-up or in-store order",
+      o.delivery_address === "Pick-up in store" ? "Customer will pick up in store" : o.delivery_address ? `Deliver to: ${o.delivery_address}` : "In-store order",
       "",
       "Open Online Shop in Inventra to mark it as delivered.",
     ];

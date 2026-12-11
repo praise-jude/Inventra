@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/app/ToastProvider";
-import { connectShopBank, listShopBanks, saveStorefront, updateShopOrder } from "@/lib/actions/shop";
+import { connectShopBank, listShopBanks, saveDeliveryZones, saveStorefront, updateShopOrder } from "@/lib/actions/shop";
 import { formatMoney } from "@/lib/currency";
 import { isScanAndGo } from "@/lib/scan-and-go";
 import { ScanGoSign } from "@/components/shop/ScanGoSign";
@@ -16,6 +16,7 @@ export interface ShopSettings {
   description: string;
   whatsappPhone: string;
   deliveryNote: string;
+  deliveryZones: { name: string; fee: string }[];
   enabled: boolean;
   bankName: string | null;
   accountNumberMasked: string | null;
@@ -106,6 +107,29 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
             Delivery note
             <input value={s.deliveryNote} onChange={(e) => setS({ ...s, deliveryNote: e.target.value })} placeholder="Delivery within Lagos in 24 hours" className={`${field} mt-1`} />
           </label>
+          <div className="sm:col-span-2">
+            <div className="text-[12px] font-semibold text-muted">Delivery areas and prices</div>
+            <p className="mt-0.5 text-[12px] text-text-2">Add the places you deliver to and what delivery costs there. Customers pick their area at checkout and the price is added to their order. Leave empty if you don&apos;t charge for delivery.</p>
+            {s.deliveryZones.map((z, i) => (
+              <div key={i} className="mt-2 flex gap-2">
+                <input value={z.name} onChange={(e) => setS({ ...s, deliveryZones: s.deliveryZones.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} placeholder="Wuse, Abuja" aria-label="Delivery area" className={field} />
+                <input value={z.fee} inputMode="decimal" onChange={(e) => setS({ ...s, deliveryZones: s.deliveryZones.map((x, j) => (j === i ? { ...x, fee: e.target.value.replace(/[^0-9.]/g, "") } : x)) })} placeholder="1500" aria-label="Delivery price" className={`${field} max-w-[110px]`} />
+                <button type="button" onClick={() => setS({ ...s, deliveryZones: s.deliveryZones.filter((_, j) => j !== i) })} className="px-2 text-[12.5px] font-semibold text-red">
+                  Remove
+                </button>
+              </div>
+            ))}
+            <div className="mt-2 flex gap-3">
+              {s.deliveryZones.length < 20 && (
+                <button type="button" onClick={() => setS({ ...s, deliveryZones: [...s.deliveryZones, { name: "", fee: "" }] })} className="text-[12.5px] font-semibold text-accent-text">
+                  + Add area
+                </button>
+              )}
+              <button type="button" disabled={busy} onClick={() => run(() => saveDeliveryZones({ zones: s.deliveryZones.map((z) => ({ name: z.name, fee: z.fee === "" ? 0 : Number(z.fee) })) }), "Delivery areas saved.")} className="text-[12.5px] font-semibold text-accent-text disabled:opacity-60">
+                Save delivery areas
+              </button>
+            </div>
+          </div>
           <label className="text-[12px] font-semibold text-muted sm:col-span-2">
             About your shop
             <input value={s.description} onChange={(e) => setS({ ...s, description: e.target.value })} className={`${field} mt-1`} />

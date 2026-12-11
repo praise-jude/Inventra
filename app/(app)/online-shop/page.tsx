@@ -1,6 +1,7 @@
 import { requireAdminProfile } from "@/lib/queries/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { siteUrl } from "@/lib/site-url";
+import { parseZones } from "@/lib/shop-zones";
 import { OnlineShopClient, type ShopOrderRow, type ShopSettings } from "@/components/shop/OnlineShopClient";
 
 export default async function OnlineShopPage() {
@@ -23,6 +24,7 @@ export default async function OnlineShopPage() {
     description: store?.description ?? "",
     whatsappPhone: store?.whatsapp_phone ?? "",
     deliveryNote: store?.delivery_note ?? "",
+    deliveryZones: parseZones((store as { delivery_zones?: unknown } | null)?.delivery_zones).map((z) => ({ name: z.name, fee: String(z.fee) })),
     enabled: store?.enabled ?? false,
     bankName: store?.bank_name ?? null,
     accountNumberMasked: store?.account_number_masked ?? null,

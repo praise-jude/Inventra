@@ -22,4 +22,8 @@ assert.equal(inserted[0].type, "shop_order_paid");
 assert.match(inserted[0].title, /SO-ABC/);
 tables.shop_orders = null;
 await notifyShopOrderPaid(admin, "missing"); // must not throw
+
+import { parseZones } from "../lib/shop-zones";
+assert.deepEqual(parseZones([{ name: " Wuse ", fee: "1500" }, { name: "wuse", fee: 1 }, { name: "", fee: 5 }, { name: "Bad", fee: -1 }, { name: "Far", fee: 5e9 }, { name: "Free", fee: 0 }]), [{ name: "Wuse", fee: 1500 }, { name: "Free", fee: 0 }]);
+assert.deepEqual(parseZones(null), []);
 console.log("shop-notify selftest ok");

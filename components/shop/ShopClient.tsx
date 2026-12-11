@@ -5,6 +5,7 @@ import { Minus, Plus, Search, ShoppingCart } from "lucide-react";
 import { placeShopOrder } from "@/lib/actions/shop";
 import { formatMoney } from "@/lib/currency";
 import type { ShopInfo, ShopProduct } from "@/lib/shop";
+import { PICKUP } from "@/lib/shop-zones";
 
 export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopProduct[] }) {
   const [cart, setCart] = useState<Record<string, number>>({});
@@ -14,6 +15,7 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
   const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", note: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [zone, setZone] = useState("");
 
   const money = (n: number) => formatMoney(n, shop.currency);
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter((c): c is string => !!c))].sort(), [products]);
@@ -21,6 +23,10 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
   const lines = products.filter((p) => cart[p.id]).map((p) => ({ product: p, quantity: cart[p.id] }));
   const count = lines.reduce((s, l) => s + l.quantity, 0);
   const total = lines.reduce((s, l) => s + l.quantity * l.product.price, 0);
+  const hasZones = shop.deliveryZones.length > 0;
+  const picked = shop.deliveryZones.find((z) => z.name === zone);
+  const delivery = picked?.fee ?? 0;
+  const grand = total + delivery;
 
   const setQty = (p: ShopProduct, qty: number) =>
     setCart((c) => {
@@ -33,7 +39,7 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
   async function submit(method: "paystack" | "whatsapp") {
     setBusy(true);
     setError(null);
-    const res = await placeShopOrder({ slug: shop.slug, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), ...form, method });
+    const res = await placeShopOrder({ slug: shop.slug, items: lines.map((l) => ({ productId: l.product.id, quantity: l.quantity })), ...form, zone: hasZones ? zone : undefined, method });
     if (res.ok) {
       window.location.assign(res.redirectUrl);
       return;
@@ -150,12 +156,32 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
                   <span className="font-semibold">{money(l.quantity * l.product.price)}</span>
                 </li>
               ))}
+              {picked && (
+                <li className="flex justify-between gap-3 px-3 py-2">
+                  <span>Delivery to {picked.name}</span>
+                  <span className="font-semibold">{delivery > 0 ? money(delivery) : "Free"}</span>
+                </li>
+              )}
               <li className="flex justify-between px-3 py-2 text-[15px] font-bold">
                 <span>Total</span>
-                <span>{money(total)}</span>
+                <span>{money(grand)}</span>
               </li>
             </ul>
             <div className="flex flex-col gap-2">
+              {hasZones && (
+                <label className="text-[12.5px] font-semibold text-text-2">
+                  Where should we deliver?
+                  <select value={zone} onChange={(e) => setZone(e.target.value)} className={`${field} mt-1 font-normal text-text`}>
+                    <option value="">Choose your area</option>
+                    {shop.deliveryZones.map((z) => (
+                      <option key={z.name} value={z.name}>
+                        {z.name} · {z.fee > 0 ? money(z.fee) : "free"}
+                      </option>
+                    ))}
+                    <option value={PICKUP}>I&apos;ll pick up in store · free</option>
+                  </select>
+                </label>
+              )}
               {(
                 [
                   ["name", "Your name", "name"],
@@ -163,7 +189,9 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
                   ["email", shop.canPayOnline ? "Email (needed to pay online)" : "Email (optional)", "email"],
                   ["address", "Delivery address", "street-address"],
                 ] as const
-              ).map(([key, label, auto]) => (
+              )
+                .filter(([key]) => key !== "address" || zone !== PICKUP)
+                .map(([key, label, auto]) => (
                 <label key={key} className="text-[12.5px] font-semibold text-text-2">
                   {label}
                   <input value={form[key]} autoComplete={auto} onChange={(e) => setForm({ ...form, [key]: e.target.value })} className={`${field} mt-1 font-normal text-text`} />
@@ -182,7 +210,7 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
             <div className="mt-4 flex flex-col gap-2">
               {shop.canPayOnline && (
                 <button disabled={busy} onClick={() => submit("paystack")} className="h-12 rounded-[10px] bg-accent text-[15px] font-semibold text-white disabled:opacity-60">
-                  {busy ? "Please wait…" : `Pay ${money(total)} online`}
+                  {busy ? "Please wait…" : `Pay ${money(grand)} online`}
                 </button>
               )}
               {shop.whatsappPhone && (

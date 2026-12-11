@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isFeatureEnabled } from "@/lib/feature-flags-server";
+import { parseZones, type DeliveryZone } from "@/lib/shop-zones";
 
 // Public shop reads. Only customer-safe fields ever leave this module: no
 // cost prices, supplier data or internal stock figures beyond availability.
@@ -12,6 +13,7 @@ export interface ShopInfo {
   description: string | null;
   whatsappPhone: string | null;
   deliveryNote: string | null;
+  deliveryZones: DeliveryZone[];
   currency: string;
   canPayOnline: boolean;
 }
@@ -43,6 +45,8 @@ export async function getShopBySlug(slug: string): Promise<ShopInfo | null> {
   if (!shop?.enabled) return null;
   const org = (Array.isArray(shop.organizations) ? shop.organizations[0] : shop.organizations) as { currency: string; deleted_at: string | null } | undefined;
   if (!org || org.deleted_at) return null;
+  // Read on its own so the shop keeps working before the delivery-areas database update has been applied.
+  const { data: zoneRow } = await admin.from("storefronts").select("delivery_zones").eq("org_id", shop.org_id).maybeSingle();
   return {
     orgId: shop.org_id,
     slug: shop.slug,
@@ -50,6 +54,7 @@ export async function getShopBySlug(slug: string): Promise<ShopInfo | null> {
     description: shop.description,
     whatsappPhone: shop.whatsapp_phone,
     deliveryNote: shop.delivery_note,
+    deliveryZones: parseZones((zoneRow as { delivery_zones?: unknown } | null)?.delivery_zones),
     currency: org.currency,
     canPayOnline: !!shop.subaccount_code && org.currency === "NGN" && !!process.env.PAYSTACK_SECRET_KEY,
   };
