@@ -314,3 +314,20 @@ export async function sendOwnerEmail(input: { to: string; subject: string; title
   const footer = input.footer ? `<p style="margin-top:20px;font-size:12.5px;color:#777">${escapeHtml(input.footer)}</p>` : "";
   await sendEmail({ to: input.to, subject: input.subject, html: wrap(escapeHtml(input.title), body + footer) });
 }
+
+// Receipt for a shop customer who paid online. The shop is the sender's name in the text; replies go to the shop's own contact if it has one.
+export async function sendShopReceiptEmail(input: { to: string; shopName: string; reference: string; lines: string[]; total: string; delivery: string | null; contact: string | null }): Promise<void> {
+  const rows = input.lines.map((l) => `<p style="margin:4px 0;font-size:14.5px;color:#222">${escapeHtml(l)}</p>`).join("");
+  await sendEmail({
+    to: input.to,
+    subject: `Your order with ${input.shopName} (${input.reference})`,
+    html: wrap(
+      "Payment received. Thank you!",
+      `<p style="font-size:14.5px;color:#222">${escapeHtml(input.shopName)} has your payment and is getting your order ready.</p>${rows}
+       <p style="margin:12px 0 4px;font-size:15px;color:#111"><strong>Total paid: ${escapeHtml(input.total)}</strong></p>
+       <p style="margin:4px 0;font-size:13px;color:#555">Order number: ${escapeHtml(input.reference)}</p>
+       ${input.delivery ? `<p style="margin:4px 0;font-size:13px;color:#555">Delivery: ${escapeHtml(input.delivery)}</p>` : ""}
+       ${input.contact ? `<p style="margin:12px 0 0;font-size:13px;color:#555">Questions? WhatsApp ${escapeHtml(input.contact)}.</p>` : ""}`,
+    ),
+  });
+}

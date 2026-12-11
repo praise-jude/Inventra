@@ -7,6 +7,7 @@ import { connectShopBank, listShopBanks, saveStorefront, updateShopOrder } from 
 import { formatMoney } from "@/lib/currency";
 import { isScanAndGo } from "@/lib/scan-and-go";
 import { ScanGoSign } from "@/components/shop/ScanGoSign";
+import { ShopLinkSign } from "@/components/shop/ShopLinkSign";
 import { errorMessage } from "@/lib/user-error";
 
 export interface ShopSettings {
@@ -142,6 +143,7 @@ export function OnlineShopClient({ initial, orders, siteUrl, currency }: { initi
             </a>
           </div>
         )}
+        {s.enabled && s.slug && saved && <ShopLinkSign link={link} shopName={s.displayName} />}
       </section>
 
       <section className="rounded-2xl border border-border bg-surface p-5 shadow-[var(--shadow-sm)]">

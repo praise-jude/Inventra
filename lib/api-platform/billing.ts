@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chargeAuthorization, initializeTransaction, verifyTransaction } from "@/lib/paystack";
 import { apiPlanByKey, type ApiPlanKey } from "@/lib/api-platform/plans";
+import { notifyShopOrderPaid } from "@/lib/shop-notify";
 import { MERCHANT_PAYMENT_PURPOSE } from "@/lib/api-platform/services/payments";
 
 type AdminClient = ReturnType<typeof createAdminClient>;
@@ -144,7 +145,7 @@ export async function verifyAndApply(reference: string, orgId: string) {
 // Applies a confirmed online payment to a shop order. Idempotent (the RPC
 // locks the row), and refuses an amount that doesn't match the order.
 export async function applyShopPayment(admin: AdminClient, reference: string, amountKobo: number) {
-  const { data: order } = await admin.from("shop_orders").select("id, total").eq("reference", reference).maybeSingle();
+  const { data: order } = await admin.from("shop_orders").select("id, total, status").eq("reference", reference).maybeSingle();
   if (!order) return;
   if (Math.round(Number(order.total) * 100) !== amountKobo) {
     console.error("[Inventra] shop order amount mismatch", reference);
@@ -152,6 +153,8 @@ export async function applyShopPayment(admin: AdminClient, reference: string, am
   }
   const { error } = await admin.rpc("apply_shop_order", { p_order_id: order.id, p_payment_method: "card" });
   if (error) throw error;
+  // The webhook and the customer coming back to the page both land here: only the first one sends the messages.
+  if (order.status !== "paid" && order.status !== "fulfilled") await notifyShopOrderPaid(admin, order.id);
 }
 
 // Hook for app/api/webhooks/paystack — returns true when the event belonged
