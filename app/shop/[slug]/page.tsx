@@ -13,10 +13,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!shop) return { title: "Shop not found" };
   return {
     title: { absolute: `${shop.name} | Shop online` },
-    description: shop.description ?? `Shop online with ${shop.name}.`,
+    description: shop.description ?? `Shop online with ${shop.name}: browse products and prices, pay securely online or order on WhatsApp, with delivery to your area.`,
     alternates: { canonical: `/shop/${shop.slug}` },
-    openGraph: { title: `${shop.name} | Shop online`, description: shop.description ?? `Shop online with ${shop.name}.`, url: `/shop/${shop.slug}`, type: "website" },
-    twitter: { card: "summary_large_image", title: `${shop.name} | Shop online`, description: shop.description ?? `Shop online with ${shop.name}.` },
+    openGraph: { title: `${shop.name} | Shop online`, description: shop.description ?? `Shop online with ${shop.name}: browse products and prices, pay securely online or order on WhatsApp, with delivery to your area.`, url: `/shop/${shop.slug}`, type: "website" },
+    twitter: { card: "summary_large_image", title: `${shop.name} | Shop online`, description: shop.description ?? `Shop online with ${shop.name}: browse products and prices, pay securely online or order on WhatsApp, with delivery to your area.` },
   };
 }
 
