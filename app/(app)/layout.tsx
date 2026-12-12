@@ -41,7 +41,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <WorkspaceProvider currency={org.currency} timezone={org.timezone}>
       <EntitlementsProvider entitlements={entitlements}>
         <ToastProvider>
-          <RegisterServiceWorker />
+          <RegisterServiceWorker userId={profile.id} />
           {profile.role !== "warehouse" && !disabledFlags.has("module_bank_transfers") && <PaymentAlerts orgId={profile.org_id} />}
           <PresenceProvider
             userId={profile.id}
