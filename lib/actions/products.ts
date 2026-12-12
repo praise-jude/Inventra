@@ -93,6 +93,34 @@ export async function searchProductsForPicker(query: string, limit = 20): Promis
   }));
 }
 
+// The whole sellable catalogue, for the till to keep on the device so it
+// can still find products (by name, SKU or barcode) when the network drops.
+// Read through the signed-in session, so branch staff only get what they
+// can already see.
+export async function getOfflineCatalog(): Promise<ProductPickerRow[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select("id, name, sku, barcode, emoji, qty_on_hand, sell_price")
+    .eq("is_active", true)
+    .is("archived_at", null)
+    .order("name")
+    .limit(5000);
+  if (error) {
+    console.error("[Inventra] getOfflineCatalog failed:", error);
+    throw userError("Could not load products for offline use.");
+  }
+  return (data ?? []).map((p) => ({
+    id: p.id as string,
+    name: p.name as string,
+    sku: p.sku as string,
+    barcode: (p.barcode as string | null) ?? null,
+    emoji: (p.emoji as string | null) ?? null,
+    qty: Number(p.qty_on_hand),
+    sellPrice: Number(p.sell_price),
+  }));
+}
+
 export async function lookupProductByCode(code: string): Promise<ProductDetail | null> {
   const id = await findProductIdByCode(code);
   if (!id) return null;

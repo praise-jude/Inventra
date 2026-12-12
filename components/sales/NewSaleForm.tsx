@@ -5,8 +5,18 @@ import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useToast } from "@/components/app/ToastProvider";
 import { useWorkspace } from "@/components/app/CurrencyProvider";
-import { recordSale } from "@/lib/actions/sales";
-import { searchProductsForPicker, lookupProductByCode, type ProductPickerRow } from "@/lib/actions/products";
+import { recordSale, type RecordSaleInput } from "@/lib/actions/sales";
+import { searchProductsForPicker, lookupProductByCode, getOfflineCatalog, type ProductPickerRow } from "@/lib/actions/products";
+import {
+  enqueueSale,
+  findInCatalog,
+  isNetworkError,
+  loadCatalog,
+  newSaleId,
+  reduceCatalogStock,
+  saveCatalog,
+  searchCatalog,
+} from "@/lib/offline/sales-queue";
 import { Field } from "@/components/ui/Field";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
@@ -43,6 +53,7 @@ export function NewSaleForm({
   lockedWarehouseId,
   transferAccount,
   payCode = null,
+  userId,
 }: {
   warehouses: { id: string; name: string }[];
   taxRate: number;
@@ -53,6 +64,8 @@ export function NewSaleForm({
   // The business's own account number (automatic transfer confirmation).
   transferAccount?: TransferAccount | null;
   payCode?: string | null;
+  // Who is selling: sales saved offline are tied to this user.
+  userId: string;
 }) {
   const router = useRouter();
   const flash = useToast();
@@ -72,7 +85,38 @@ export function NewSaleForm({
   const [pendingRequestId, setPendingRequestId] = useState<string | null>(null);
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferWaitId, setTransferWaitId] = useState<string | null>(null);
-  const autoTransfer = paymentMethod === "bank_transfer" && (!!transferAccount || !!payCode);
+  const [online, setOnline] = useState(true);
+  // Products kept on this device for when the network drops.
+  const [catalog, setCatalog] = useState<ProductPickerRow[]>(() => (typeof window === "undefined" ? [] : loadCatalog(userId)));
+  // Waiting for a transfer needs the bank, so it's online only.
+  const autoTransfer = online && paymentMethod === "bank_transfer" && (!!transferAccount || !!payCode);
+
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  // Refresh the saved product list whenever the till opens with network.
+  useEffect(() => {
+    if (!online) return;
+    let cancelled = false;
+    getOfflineCatalog()
+      .then((rows) => {
+        if (cancelled) return;
+        saveCatalog(userId, rows);
+        setCatalog(rows);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [online, userId]);
 
   // Debounced search-as-you-type against the same search_products() RPC the
   // Products admin page uses, instead of loading the whole active catalog
@@ -82,19 +126,24 @@ export function NewSaleForm({
     if (!q) return;
     let cancelled = false;
     const id = setTimeout(() => {
+      if (!online) {
+        setMatchingProducts(searchCatalog(catalog, q, 8));
+        return;
+      }
       searchProductsForPicker(q, 8)
         .then((rows) => {
           if (!cancelled) setMatchingProducts(rows);
         })
         .catch(() => {
-          if (!cancelled) setMatchingProducts([]);
+          // No answer from the server: search the saved list instead.
+          if (!cancelled) setMatchingProducts(searchCatalog(catalog, q, 8));
         });
-    }, 250);
+    }, online ? 250 : 0);
     return () => {
       cancelled = true;
       clearTimeout(id);
     };
-  }, [productQuery]);
+  }, [productQuery, online, catalog]);
 
   const visibleMatches = productQuery.trim() ? matchingProducts : [];
 
@@ -118,19 +167,34 @@ export function NewSaleForm({
     setCart((c) => c.filter((l) => l.productId !== productId));
   }
 
+  // Barcode or SKU to product: the server when online, the saved list when not.
+  async function findByCode(code: string): Promise<{ id: string; name: string; price: number; qty: number } | null> {
+    const local = () => {
+      const row = findInCatalog(catalog, code);
+      return row ? { id: row.id, name: row.name, price: row.sellPrice, qty: row.qty } : null;
+    };
+    if (!online) return local();
+    try {
+      const match = await lookupProductByCode(code);
+      return match ? { id: match.id, name: match.name, price: match.sell_price, qty: match.qty_on_hand } : null;
+    } catch {
+      return local();
+    }
+  }
+
   async function handleProductSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
     if (e.key !== "Enter") return;
     const code = productQuery.trim();
     if (!code) return;
-    const match = await lookupProductByCode(code);
-    if (match) addProduct({ id: match.id, name: match.name, price: match.sell_price, qty: match.qty_on_hand });
+    const match = await findByCode(code);
+    if (match) addProduct(match);
   }
 
   async function handleScanDetected(code: string) {
     setShowScanner(false);
-    const match = await lookupProductByCode(code);
+    const match = await findByCode(code);
     if (match) {
-      addProduct({ id: match.id, name: match.name, price: match.sell_price, qty: match.qty_on_hand });
+      addProduct(match);
     } else {
       setError(`No product found for code "${code}"`);
     }
@@ -149,15 +213,42 @@ export function NewSaleForm({
     return { subtotal, discount, tax, total: taxable + tax };
   }, [cart, taxRate]);
 
+  // Keeps the sale on this device to send when the network is back.
+  function saveOffline(input: RecordSaleInput) {
+    const items = input.items;
+    enqueueSale({
+      id: input.clientId!,
+      userId,
+      input: { ...input, offline: true, soldAt: input.soldAt ?? new Date().toISOString() },
+      total: Math.round(totals.total * 100) / 100,
+      label: cart.map((l) => `${l.qty} × ${l.name}`).join(", "),
+    });
+    reduceCatalogStock(userId, items);
+    setCatalog(loadCatalog(userId));
+    setCart([]);
+    setNotes("");
+    flash("Saved on this device. It will be sent when the network is back.");
+  }
+
   async function submitSale(waitId: string | null, extraNote: string | null) {
     setSaving(true);
+    // Same id on every try, so a sale that reached the server before the
+    // network dropped is never recorded twice.
+    const input: RecordSaleInput = {
+      warehouseId: warehouseId || undefined,
+      items: cart.map((l) => ({ productId: l.productId, qty: l.qty, discountPct: l.discountPct })),
+      paymentMethod,
+      notes: [notes.trim(), extraNote].filter(Boolean).join(" · "),
+      clientId: newSaleId(),
+      soldAt: new Date().toISOString(),
+    };
+    if (!waitId && !navigator.onLine) {
+      saveOffline(input);
+      setSaving(false);
+      return;
+    }
     try {
-      const result = await recordSale({
-        warehouseId: warehouseId || undefined,
-        items: cart.map((l) => ({ productId: l.productId, qty: l.qty, discountPct: l.discountPct })),
-        paymentMethod,
-        notes: [notes.trim(), extraNote].filter(Boolean).join(" · "),
-      });
+      const result = await recordSale(input);
       if (result.status === "pending_approval") {
         setPendingRequestId(result.approvalRequestId ?? null);
         return;
@@ -168,7 +259,8 @@ export function NewSaleForm({
       router.refresh();
       setReceiptSaleId(result.saleId ?? null);
     } catch (err) {
-      setError(errorMessage(err, "Could not record the sale."));
+      if (!waitId && isNetworkError(err)) saveOffline(input);
+      else setError(errorMessage(err, "Could not record the sale."));
     } finally {
       setSaving(false);
     }
@@ -382,10 +474,16 @@ export function NewSaleForm({
             <span className="font-mono">{formatMoney(totals.total)}</span>
           </div>
         </div>
+        {!online && (
+          <p className="mt-3 rounded-[9px] bg-amber-weak px-3 py-2 text-[12.5px] font-medium text-amber">
+            No network. Cash and card sales are saved on this device and sent automatically when the network is back.
+            Transfer and QR payments need the network to confirm with the bank.
+          </p>
+        )}
         {error && <p className="mt-3 text-[13px] font-medium text-red">{error}</p>}
         <div className="mt-4 flex justify-end gap-2.5">
           <Button type="submit" loading={saving} disabled={cart.length === 0}>
-            {saving ? "Recording…" : autoTransfer ? "Wait for payment" : "Record sale"}
+            {saving ? "Recording…" : autoTransfer ? "Wait for payment" : online ? "Record sale" : "Save sale (offline)"}
           </Button>
         </div>
       </div>

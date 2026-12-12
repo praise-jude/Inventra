@@ -14,6 +14,7 @@
     "test:owner-reports": "tsx --conditions react-server scripts/owner-reports-selftest.mts",
     "test:debt-reminders": "tsx --conditions react-server scripts/debt-reminders-selftest.mts",
     "test:reorder": "tsx --conditions react-server scripts/reorder-selftest.mts",
+    "test:offline-sales": "tsx --conditions react-server scripts/offline-sales-selftest.mts",
     "test:user-error": "tsx scripts/user-error-selftest.mts",
     "test:shop-notify": "tsx --conditions react-server scripts/shop-notify-selftest.mts"
   },

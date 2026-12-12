@@ -72,6 +72,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // The offline helper must always be checked for updates, never kept
+      // by Cloudflare or the browser, or a fix could take days to reach tills.
+      {
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Cloudflare-CDN-Cache-Control", value: "no-store" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
       // Lets Cloudflare (and only Cloudflare) keep a shop's front page for
       // 60 seconds, so prices and stock are never older than that. Browsers
       // still get Next's own no-store Cache-Control. Only the front page:

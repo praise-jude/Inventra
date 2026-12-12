@@ -58,6 +58,30 @@ export interface RecordSaleInput {
   items: SaleLineInput[];
   paymentMethod: string;
   notes?: string;
+  // Offline till: the id the device gave the sale and when it was really
+  // made. The id makes a resend harmless (same id = same sale); soldAt keeps
+  // the day's reports and cash register right when it's sent hours later.
+  clientId?: string;
+  soldAt?: string;
+  offline?: boolean;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Only a real uuid, so a bad device value can't land in the id column.
+function offlineSaleId(input: RecordSaleInput): string | null {
+  return input.clientId && UUID_RE.test(input.clientId) ? input.clientId.toLowerCase() : null;
+}
+
+// The time the device says the sale happened, kept only if it's sensible:
+// not in the future (5 minutes' clock drift allowed) and not over 30 days old.
+function offlineSoldAt(input: RecordSaleInput): string | null {
+  if (!input.soldAt) return null;
+  const t = Date.parse(input.soldAt);
+  if (!Number.isFinite(t)) return null;
+  const now = Date.now();
+  if (t > now + 5 * 60_000 || t < now - 30 * 86_400_000) return null;
+  return new Date(t).toISOString();
 }
 
 interface ComputedSale {
@@ -95,7 +119,10 @@ async function computeSale(supabase: SupabaseClient, orgId: string, input: Recor
     const product = productById.get(item.productId);
     if (!product) throw userError("One of the selected products no longer exists.");
     if (!product.is_active) throw userError(`"${product.name}" is inactive and can't be sold — reactivate it first.`);
-    if (item.qty > product.qty_on_hand) {
+    // An offline sale has already happened: the goods left the shop. Record
+    // it even if stock now shows less (two tills sold the last one offline),
+    // rather than lose the money. Stock goes negative and shows as out of stock.
+    if (!input.offline && item.qty > product.qty_on_hand) {
       throw userError(`Only ${product.qty_on_hand} of "${product.name}" in stock.`);
     }
     maxDiscountPct = Math.max(maxDiscountPct, item.discountPct);
@@ -131,10 +158,24 @@ export async function performRecordSale(
 ): Promise<string> {
   const { orgId, userId, role, actorName } = ctx;
   const { subtotal, discountAmount, taxAmount, total, lines } = computed;
+  const clientId = offlineSaleId(input);
+  const soldAt = offlineSoldAt(input);
+
+  // Sent before? Same id = same sale. Finish whatever didn't save last time
+  // (the network can drop between the writes) and return it, never a copy.
+  if (clientId) {
+    const { data: existing } = await supabase.from("sales").select("id").eq("id", clientId).maybeSingle();
+    if (existing) {
+      await finishOfflineSale(supabase, { orgId, userId }, clientId, input, computed);
+      return clientId;
+    }
+  }
 
   const { data: sale, error: saleError } = await supabase
     .from("sales")
     .insert({
+      ...(clientId ? { id: clientId } : {}),
+      ...(soldAt ? { created_at: soldAt } : {}),
       org_id: orgId,
       customer_id: input.customerId || null,
       warehouse_id: input.warehouseId || null,
@@ -147,6 +188,11 @@ export async function performRecordSale(
     })
     .select("id")
     .single();
+  // Two sends of the same offline sale racing: the other one won. Finish it.
+  if (saleError?.code === "23505" && clientId) {
+    await finishOfflineSale(supabase, { orgId, userId }, clientId, input, computed);
+    return clientId;
+  }
   if (saleError || !sale) {
     logError({ feature: "Sales", action: "recordSale" }, "sales insert failed", saleError);
     throw userError("Could not record the sale.");
@@ -207,6 +253,48 @@ export async function performRecordSale(
   return sale.id as string;
 }
 
+// Adds the payment and stock lines of an offline sale if they're missing.
+// Each part is checked on its own, so running this twice changes nothing.
+async function finishOfflineSale(
+  supabase: SupabaseClient,
+  ctx: { orgId: string; userId: string },
+  saleId: string,
+  input: RecordSaleInput,
+  computed: ComputedSale,
+) {
+  const [{ count: payments }, { count: movements }] = await Promise.all([
+    supabase.from("sale_payments").select("id", { count: "exact", head: true }).eq("sale_id", saleId),
+    supabase.from("stock_movements").select("id", { count: "exact", head: true }).eq("sale_id", saleId),
+  ]);
+  if (!payments) {
+    const { error } = await supabase
+      .from("sale_payments")
+      .insert({ org_id: ctx.orgId, sale_id: saleId, method: input.paymentMethod, amount: computed.total });
+    if (error) {
+      logError({ feature: "Sales", action: "finishOfflineSale" }, "payment insert failed", error);
+      throw userError("Could not record the sale's payment.");
+    }
+  }
+  if (!movements) {
+    const { error } = await supabase.from("stock_movements").insert(
+      computed.lines.map((l) => ({
+        org_id: ctx.orgId,
+        product_id: l.productId,
+        warehouse_id: l.warehouseId,
+        type: "sale",
+        qty_delta: -l.qty,
+        unit_price: l.unitPrice,
+        sale_id: saleId,
+        created_by: ctx.userId,
+      })),
+    );
+    if (error) {
+      logError({ feature: "Sales", action: "finishOfflineSale" }, "stock_movements insert failed", error);
+      throw userError("Could not update stock for this sale.");
+    }
+  }
+}
+
 export interface RecordSaleResult {
   status: "created" | "pending_approval";
   saleId?: string;
@@ -222,6 +310,24 @@ export async function recordSale(input: RecordSaleInput): Promise<RecordSaleResu
   }
 
   const computed = await computeSale(supabase, orgId, input);
+  const clientId = offlineSaleId(input);
+
+  // An offline sale that was already sent: return it, don't make a copy or
+  // a second approval request.
+  if (clientId) {
+    const { data: existing } = await supabase.from("sales").select("id").eq("id", clientId).maybeSingle();
+    if (existing) {
+      await finishOfflineSale(supabase, { orgId, userId }, clientId, input, computed);
+      return { status: "created", saleId: clientId };
+    }
+    const { data: waiting } = await supabase
+      .from("approval_requests")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("payload->input->>clientId", clientId)
+      .maybeSingle();
+    if (waiting) return { status: "pending_approval", approvalRequestId: waiting.id as string };
+  }
 
   const settings = await getApprovalSettings(supabase, orgId);
   const needsApproval =
