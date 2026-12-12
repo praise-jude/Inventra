@@ -82,8 +82,8 @@ export function Footer() {
               <span className="text-[17px] tracking-tight">Inventra</span>
             </Link>
             <p className="mt-3 max-w-xs text-[13.5px] leading-relaxed text-text-2">
-              Smart Inventory. Smarter Business. AI-powered inventory, POS, sales, and business
-              management for SMEs.
+              Smart Inventory. Smarter Business. Inventory, POS, payments, online shop and business
+              management for Nigerian SMEs.
             </p>
             <div className="mt-5 flex gap-2">
               {SOCIALS.map(({ icon: Icon, label, href }) => (

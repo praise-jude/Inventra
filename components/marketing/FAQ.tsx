@@ -11,7 +11,7 @@ const FAQS = [
   },
   {
     q: "Does Inventra work offline?",
-    a: "Yes. The POS and inventory app keep working without an internet connection, queueing sales and stock changes locally, then syncing automatically the moment you're back online.",
+    a: "Inventra needs an internet connection to save sales and stock, so every device and branch always sees the same figures. It's light on data and works well on mobile data.",
   },
   {
     q: "Is my data backed up and synced to the cloud?",

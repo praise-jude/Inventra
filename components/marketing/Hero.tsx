@@ -39,7 +39,7 @@ export function Hero() {
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3.5 py-1.5 text-[13px] font-semibold text-text-2 shadow-[var(--shadow-sm)] backdrop-blur"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-green" />
-            AI-powered inventory &amp; POS for SMEs
+            Inventory, POS &amp; automatic payments for Nigerian shops
           </motion.div>
 
           <motion.h1

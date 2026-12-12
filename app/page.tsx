@@ -9,11 +9,11 @@ const HOME_TITLE = "Royal Inventra: Inventory & POS Software in Nigeria";
 export const metadata: Metadata = {
   title: { absolute: HOME_TITLE },
   description:
-    "Track stock, sell fast with POS, send invoices, confirm bank transfers and see your daily profit. Inventory software built for Nigerian shops. Start free.",
+    "Inventory & POS for Nigerian shops: sell fast, accept QR and transfer payments confirmed automatically, run an online shop and see daily profit. Start free.",
   openGraph: {
     title: HOME_TITLE,
     description:
-      "Run your entire business from one dashboard: inventory, POS, sales, customers, and profit analytics for SMEs.",
+      "Run your shop from one dashboard: stock, POS, QR and transfer payments, an online shop, branches, debts and daily profit.",
     url: "/",
     siteName: "Royal Inventra",
     type: "website",
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: HOME_TITLE,
-    description: "Track stock, sell fast with POS, confirm transfers and see your daily profit. Built for Nigerian shops.",
+    description: "Stock, POS, QR and transfer payments, an online shop and daily profit. Built for Nigerian shops.",
     site: "@royalinventra",
   },
   alternates: { canonical: "/" },
@@ -35,7 +35,29 @@ const jsonLd = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web, iOS, Android",
   description:
-    "AI-powered inventory, POS, sales, and business management platform for SMEs — with offline sync, multi-branch support, and real-time analytics.",
+    "Inventory, POS and business management for Nigerian shops: automatic QR and bank transfer payments, an online shop with Scan & Go, multi-branch stock, debt reminders and daily profit reports.",
+  url: "https://www.royalinventra.com.ng",
+  // Shown to Google as the app's feature list. Only features that work today.
+  featureList: [
+    "Inventory management with low stock alerts",
+    "Point of sale (POS) with printed and WhatsApp receipts",
+    "QR code and bank transfer payments confirmed automatically",
+    "Live payments page for every branch",
+    "Online shop with delivery areas and online payment",
+    "Scan & Go self-checkout in store",
+    "Barcode generator and scanner",
+    "Multi-branch and warehouse stock with transfers",
+    "Debt book with payment reminders",
+    "One-tap supplier reorder on WhatsApp",
+    "Daily owner report by email",
+    "Invoices, expenses and supply records",
+    "Cash register open and close",
+    "Profit analytics and business reports, export to Excel, CSV and PDF",
+    "Staff roles, approvals and audit log",
+    "Two-factor authentication",
+    "Android mobile app",
+    "REST API for developers",
+  ],
   // Prices come from the real plans. No review stars: Google only allows them for reviews shown on the page that
   // real customers wrote, and invented ones can get the whole site removed from search.
   offers: {
