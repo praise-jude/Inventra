@@ -34,6 +34,7 @@ import {
   ClipboardCheck,
   History,
   Calculator,
+  WifiOff,
 } from "lucide-react";
 import { MotionStagger, fadeUpItem } from "./MotionSection";
 import { motion } from "framer-motion";
@@ -65,6 +66,7 @@ const FEATURES = [
   { icon: LineChart, title: "Profit Analytics", desc: "Understand margins and profitability by product, branch, or period." },
   { icon: BarChart3, title: "Business Reports", desc: "Generate detailed reports for sales, stock, and performance." },
   { icon: Gauge, title: "Real-Time Dashboard", desc: "See sales, stock, and cash flow update live as it happens." },
+  { icon: WifiOff, title: "Offline Selling", desc: "No network? Keep selling. Sales wait on the phone or computer and send themselves when the network is back." },
   { icon: CloudUpload, title: "Real-Time Sync", desc: "Changes on web and mobile stay in sync automatically across every device." },
   { icon: ShieldCheck, title: "Role-Based Access", desc: "Give staff exactly the permissions they need, nothing more." },
   { icon: ClipboardCheck, title: "Approvals", desc: "Discounts, voided sales and deletions by staff wait for the owner's OK." },

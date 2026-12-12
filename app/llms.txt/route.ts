@@ -10,11 +10,12 @@ export function GET() {
   const body = [
     "# Inventra",
     "",
-    "> Inventra is an inventory, point-of-sale (POS) and business management app for small and medium businesses (SMEs) in Nigeria, by Royalman Digital Concepts. Prices in naira. It needs an internet connection.",
+    "> Inventra is an inventory, point-of-sale (POS) and business management app for small and medium businesses (SMEs) in Nigeria, by Royalman Digital Concepts. Prices in naira.",
     "",
     "## What it does",
     "- Inventory management with low-stock alerts, barcode generator and scanner, stock transfer, branches and warehouses",
     "- POS and sales with printed (58mm, 80mm, A4) and WhatsApp receipts, cash register open/close",
+    "- Offline selling: when the network drops, the website till and Android app keep taking cash and card sales, saved on the device and sent automatically when the network returns",
     "- Payments: customers scan the shop's QR code or pay into its dedicated account number, and Inventra confirms the payment with Paystack automatically; a live Payments page shows every payment, per branch",
     "- Online shop at royalinventra.com.ng/shop/<shop-name>: customers order and pay online or on WhatsApp, with delivery areas priced by the owner",
     "- Scan & Go: shoppers scan products in store with their phone, pay, and show an exit pass",

@@ -11,7 +11,7 @@ const FAQS = [
   },
   {
     q: "Does Inventra work offline?",
-    a: "Inventra needs an internet connection to save sales and stock, so every device and branch always sees the same figures. It's light on data and works well on mobile data.",
+    a: "Yes, for selling. If the network drops, the till keeps working on the website and in the Android app: cash and card sales are saved on the device and sent automatically when the network is back, with the time they were really made. Transfer and QR payments need the network to confirm with the bank, and reports and other pages need the network to show the latest figures.",
   },
   {
     q: "Is my data backed up and synced to the cloud?",

@@ -55,6 +55,7 @@ const jsonLd = {
     "Profit analytics and business reports, export to Excel, CSV and PDF",
     "Staff roles, approvals and audit log",
     "Two-factor authentication",
+    "Offline selling: sales saved on the device and sent when the network returns",
     "Android mobile app",
     "REST API for developers",
   ],
