@@ -16,12 +16,13 @@ export interface AppRelease {
 export const APP_RELEASES: AppRelease[] = [
   {
     version: "1.0.0",
-    versionCode: 8,
-    apkUrl: "https://expo.dev/artifacts/eas/ONEF8rlyLkxcAM4NPpDqRagFkQYCNHz1TIpHOGSYOw0.apk",
-    releasedAt: "2026-08-01",
-    fileSizeMb: 138,
+    versionCode: 27,
+    // Hosted on our own server: Expo's artifact links expire, which is how the last download broke.
+    apkUrl: "https://ewah.royalmancloud.com/app/Royal-Inventra-1.0.0-27.apk",
+    releasedAt: "2026-12-13",
+    fileSizeMb: 126,
     minAndroidVersion: "7.0",
-    releaseNotes: ["Supply Records: record supplier deliveries with automatic stock updates", "Manager approval workflow scoped to the invitee's branch", "Faster dashboard loading"],
+    releaseNotes: ["Sell with no network: sales wait on the phone and send when it's back", "Supply Records: record supplier deliveries with automatic stock updates", "Manager approval workflow scoped to the invitee's branch"],
   },
 ];
 
