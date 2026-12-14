@@ -85,6 +85,9 @@ export function Footer() {
               Smart Inventory. Smarter Business. Inventory, POS, payments, online shop and business
               management for Nigerian SMEs.
             </p>
+            <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-text-2">
+              Office: Angwan Lamu Junction, vi und Ado, Karu, Nasarawa State, Nigeria.
+            </p>
             <div className="mt-5 flex gap-2">
               {SOCIALS.map(({ icon: Icon, label, href }) => (
                 <a
