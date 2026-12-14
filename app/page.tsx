@@ -41,7 +41,7 @@ const jsonLd = {
     "@type": "Organization",
     name: "Royal Inventra",
     url: "https://www.royalinventra.com.ng",
-    address: { "@type": "PostalAddress", streetAddress: "Angwan Lamu Junction, vi und Ado", addressLocality: "Karu", addressRegion: "Nasarawa State", addressCountry: "NG" },
+    address: { "@type": "PostalAddress", streetAddress: "Angwan Lamu Junction, Ado", addressLocality: "Karu", addressRegion: "Nasarawa State", addressCountry: "NG" },
   },
   // Shown to Google as the app's feature list. Only features that work today.
   featureList: [

@@ -86,7 +86,7 @@ export function Footer() {
               management for Nigerian SMEs.
             </p>
             <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-text-2">
-              Office: Angwan Lamu Junction, vi und Ado, Karu, Nasarawa State, Nigeria.
+              Office: Angwan Lamu Junction, Ado, Karu, Nasarawa State, Nigeria.
             </p>
             <div className="mt-5 flex gap-2">
               {SOCIALS.map(({ icon: Icon, label, href }) => (
