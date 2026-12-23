@@ -70,7 +70,8 @@ export async function audienceEmails(audience: Audience): Promise<string[]> {
 export async function sendMarketingEmails(recipients: string[], subject: string, body: string): Promise<{ sent: number; failed: number }> {
   if (!process.env.RESEND_API_KEY) throw new Error("Email isn't configured.");
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const from = process.env.RESEND_FROM_EMAIL ?? "billing@inventra.app";
+  if (!process.env.RESEND_FROM_EMAIL) console.warn("[Inventra] RESEND_FROM_EMAIL not set — sending from billing@royalinventra.com.ng");
+  const from = process.env.RESEND_FROM_EMAIL ?? "billing@royalinventra.com.ng";
   let sent = 0;
   let failed = 0;
   for (let i = 0; i < recipients.length; i += 100) {
