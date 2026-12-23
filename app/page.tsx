@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { LandingPage } from "@/components/marketing/LandingPage";
+import { AdSense } from "@/components/ads/AdSense";
 import { PLANS } from "@/lib/billing-plans";
 import { FAQS } from "@/lib/faqs";
 
@@ -104,6 +105,7 @@ export default async function RootPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
       <LandingPage />
+      <AdSense />
     </>
   );
 }

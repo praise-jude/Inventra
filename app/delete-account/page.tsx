@@ -4,6 +4,7 @@ import { DeleteAccountRequestForm } from "@/components/account/DeleteAccountRequ
 export const metadata: Metadata = {
   title: "Delete your account",
   description: "Request deletion of your Royal Inventra account and associated data.",
+  alternates: { canonical: "/delete-account" },
 };
 
 export default function DeleteAccountPage() {

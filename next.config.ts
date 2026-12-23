@@ -18,27 +18,45 @@ const supabaseHostname = process.env.NEXT_PUBLIC_SUPABASE_URL
 // exfiltrating to an attacker-controlled origin. unpkg.com is allow-listed
 // only for app/api-docs's Swagger UI (the one page in the app that loads
 // it from a CDN instead of bundling it).
-const csp = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com`,
-  `style-src 'self' 'unsafe-inline' https://unpkg.com`,
-  `img-src 'self' data: blob:${supabaseHostname ? ` https://${supabaseHostname}` : ""} https://storage.googleapis.com`,
-  "font-src 'self' data:",
-  `connect-src 'self'${supabaseHostname ? ` https://${supabaseHostname} wss://${supabaseHostname}` : ""}`,
-  "frame-ancestors 'none'",
-  "form-action 'self'",
-  "base-uri 'self'",
-  "object-src 'none'",
-].join("; ");
+// Google AdSense (and the consent message it shows to EEA, UK and Swiss
+// visitors) runs only on the public pages in AD_PAGES. Its domains are
+// allowed by the CSP on those pages alone, so the app, login, payment and
+// shop pages keep the tighter policy. Taken from Google's AdSense CSP guide.
+const AD_PAGES = ["/", "/about", "/download"];
+const googleAds = {
+  script: "https://pagead2.googlesyndication.com https://partner.googleadservices.com https://tpc.googlesyndication.com https://www.googletagservices.com https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google",
+  frame: "https://googleads.g.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google",
+  connect: "https://pagead2.googlesyndication.com https://fundingchoicesmessages.google.com https://*.adtrafficquality.google https://www.google.com",
+};
 
-const securityHeaders = [
-  { key: "Content-Security-Policy", value: csp },
+function buildCsp(withAds: boolean) {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://unpkg.com${withAds ? ` ${googleAds.script}` : ""}`,
+    `style-src 'self' 'unsafe-inline' https://unpkg.com`,
+    // Ads come from many advertiser hosts, so any https image is allowed on the ad pages.
+    `img-src 'self' data: blob:${supabaseHostname ? ` https://${supabaseHostname}` : ""} https://storage.googleapis.com${withAds ? " https:" : ""}`,
+    "font-src 'self' data:",
+    `connect-src 'self'${supabaseHostname ? ` https://${supabaseHostname} wss://${supabaseHostname}` : ""}${withAds ? ` ${googleAds.connect}` : ""}`,
+    ...(withAds ? [`frame-src ${googleAds.frame}`] : []),
+    "frame-ancestors 'none'",
+    "form-action 'self'",
+    "base-uri 'self'",
+    "object-src 'none'",
+  ].join("; ");
+}
+
+const csp = buildCsp(false);
+
+const otherHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), interest-cohort=()" },
 ];
+const securityHeaders = [{ key: "Content-Security-Policy", value: csp }, ...otherHeaders];
+const adPageHeaders = [{ key: "Content-Security-Policy", value: buildCsp(true) }, ...otherHeaders];
 
 const nextConfig: NextConfig = {
   // Don't advertise the framework: drops the "X-Powered-By: Next.js" header.
@@ -76,7 +94,11 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     return [
-      { source: "/:path*", headers: securityHeaders },
+      // Every page except the ad pages gets the strict policy; the ad pages
+      // (AD_PAGES) get the same policy plus Google's ad domains. Never both,
+      // since two CSP headers would be combined and the strict one would win.
+      { source: "/:path((?!about$|download$).+)", headers: securityHeaders },
+      ...AD_PAGES.map((source) => ({ source, headers: adPageHeaders })),
       // The offline helper must always be checked for updates, never kept
       // by Cloudflare or the browser, or a fix could take days to reach tills.
       {

@@ -111,6 +111,20 @@ export default function PrivacyPage() {
               device settings, and where the law requires it we ask for your consent first.
             </li>
             <li>
+              <strong>Google AdSense</strong> — shows advertising on our public website pages (the
+              home, About and Download pages). Third parties, including Google, use cookies to
+              serve ads based on your visits to this site and other sites on the internet. Google&apos;s
+              use of advertising cookies lets it and its partners serve ads to you based on your
+              visit to this and other sites. You can opt out of personalised advertising in{" "}
+              <a href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text">Google Ads Settings</a>
+              , or learn more at{" "}
+              <a href="https://www.aboutads.info" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text">aboutads.info</a>
+              . If you are in the European Economic Area, the United Kingdom or Switzerland, we ask
+              for your consent before ads use cookies or similar technologies, and you can change
+              your choice at any time. Ads are not shown inside the Royal Inventra app on the web,
+              on sign-in or payment pages, or on a business&apos;s online shop.
+            </li>
+            <li>
               <strong>API Platform providers</strong>, only when you call the matching API: Termii
               and Africa&apos;s Talking (SMS and voice), Dojah, Prembly and Smile ID (identity
               verification, including face and ID document checks, which need the person&apos;s

@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Navbar } from "@/components/marketing/Navbar";
 import { Footer } from "@/components/marketing/Footer";
+import { AdSense } from "@/components/ads/AdSense";
 import { DownloadApkButton } from "@/components/marketing/DownloadApkButton";
 import { APP_RELEASES, getLatestRelease } from "@/lib/releases";
 
@@ -233,6 +234,7 @@ export default function DownloadPage() {
         </div>
       </main>
       <Footer />
+      <AdSense />
     </div>
   );
 }

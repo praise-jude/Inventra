@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { AdSense } from "@/components/ads/AdSense";
 
 export const metadata: Metadata = {
   title: "About Royal Inventra",
@@ -41,6 +42,7 @@ export default function AboutPage() {
           </p>
         </section>
       </div>
+      <AdSense />
     </div>
   );
 }
