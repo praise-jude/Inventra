@@ -63,8 +63,11 @@ const nextConfig: NextConfig = {
       },
       // Plain http (Cloudflare passes the visitor's scheme through the
       // tunnel): send it to the secure address so Google sees one copy.
+      // API calls too (308 keeps the method and body): the mobile app and
+      // webhook senders are all set to https addresses, so only a stray
+      // plain-http call is ever sent along.
       {
-        source: "/:path((?!api/).*)",
+        source: "/:path*",
         has: [{ type: "header", key: "x-forwarded-proto", value: "http" }],
         destination: "https://www.royalinventra.com.ng/:path*",
         permanent: true,
@@ -82,6 +85,15 @@ const nextConfig: NextConfig = {
           { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
           { key: "Cloudflare-CDN-Cache-Control", value: "no-store" },
           { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      // The health check is public and carries nothing private, so any
+      // website may read it from the browser (status pages, monitors).
+      {
+        source: "/api/health",
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: "*" },
+          { key: "Access-Control-Allow-Methods", value: "GET, OPTIONS" },
         ],
       },
       // Lets Cloudflare (and only Cloudflare) keep a shop's front page for
