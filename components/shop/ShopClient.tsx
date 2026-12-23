@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Minus, Plus, Search, ShoppingCart } from "lucide-react";
 import { placeShopOrder } from "@/lib/actions/shop";
 import { formatMoney } from "@/lib/currency";
@@ -16,6 +16,9 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [zone, setZone] = useState("");
+  // Items still flying into the basket: the badge counts them only when they land.
+  const [flying, setFlying] = useState(0);
+  const basketRef = useRef<HTMLButtonElement>(null);
 
   const money = (n: number) => formatMoney(n, shop.currency);
   const categories = useMemo(() => [...new Set(products.map((p) => p.category).filter((c): c is string => !!c))].sort(), [products]);
@@ -27,6 +30,37 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
   const picked = shop.deliveryZones.find((z) => z.name === zone);
   const delivery = picked?.fee ?? 0;
   const grand = total + delivery;
+  const badge = Math.max(0, count - flying);
+
+  // Sends a small dot from the tapped button to the basket. Skipped for people who
+  // ask their device for less motion; then the count just goes up straight away.
+  function flyToBasket(from: HTMLElement) {
+    const target = basketRef.current;
+    if (!target || typeof target.animate !== "function" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const a = from.getBoundingClientRect();
+    const b = target.getBoundingClientRect();
+    const dot = document.createElement("div");
+    dot.className = "pointer-events-none fixed z-[70] h-5 w-5 rounded-full bg-accent shadow-lg";
+    dot.style.left = `${a.left + a.width / 2 - 10}px`;
+    dot.style.top = `${a.top + a.height / 2 - 10}px`;
+    document.body.appendChild(dot);
+    setFlying((n) => n + 1);
+    const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+    const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+    const anim = dot.animate(
+      [
+        { transform: "translate(0, 0) scale(1)", opacity: 1 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.35)`, opacity: 0.9 },
+      ],
+      { duration: 600, easing: "cubic-bezier(.5, -0.15, .75, 1)", fill: "forwards" },
+    );
+    const land = () => {
+      dot.remove();
+      setFlying((n) => Math.max(0, n - 1));
+    };
+    anim.onfinish = land;
+    anim.oncancel = land;
+  }
 
   const setQty = (p: ShopProduct, qty: number) =>
     setCart((c) => {
@@ -52,7 +86,22 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
 
   return (
     <div className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6">
-      <header className="mb-6">
+      <button
+        ref={basketRef}
+        type="button"
+        onClick={() => count > 0 && setCheckout(true)}
+        aria-label={count > 0 ? `Basket, ${badge} item${badge === 1 ? "" : "s"}. Open checkout` : "Basket is empty"}
+        className="fixed right-4 top-4 z-40 flex h-12 w-12 items-center justify-center rounded-[14px] border border-border bg-surface shadow-[var(--shadow-sm)]"
+      >
+        <ShoppingCart size={22} aria-hidden="true" />
+        {badge > 0 && (
+          <span key={badge} className="basket-bump absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red px-1 text-[11px] font-bold leading-none text-white">
+            {badge}
+          </span>
+        )}
+      </button>
+
+      <header className="mb-6 pr-16">
         <h1 className="text-[28px] font-extrabold tracking-tight">{shop.name}</h1>
         {shop.description && <p className="mt-1 max-w-2xl text-[15px] text-text-2">{shop.description}</p>}
         {shop.deliveryNote && <p className="mt-2 text-[13px] text-text-2">{shop.deliveryNote}</p>}
@@ -104,7 +153,13 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
                   <div className="mt-1 flex-1 text-[15px] font-bold">{money(p.price)}</div>
                   {p.available <= 5 && <div className="text-[12px] font-semibold text-amber">Only {p.available} left</div>}
                   {inCart === 0 ? (
-                    <button onClick={() => setQty(p, 1)} className="mt-2 h-9 rounded-[9px] bg-accent text-[13px] font-semibold text-white">
+                    <button
+                      onClick={(e) => {
+                        setQty(p, 1);
+                        flyToBasket(e.currentTarget);
+                      }}
+                      className="mt-2 h-9 rounded-[9px] bg-accent text-[13px] font-semibold text-white"
+                    >
                       Add to cart
                     </button>
                   ) : (
@@ -113,7 +168,11 @@ export function ShopClient({ shop, products }: { shop: ShopInfo; products: ShopP
                         <Minus size={15} aria-hidden="true" />
                       </button>
                       <span className="text-[14px] font-semibold">{inCart}</span>
-                      <button aria-label={`Add one ${p.name}`} disabled={inCart >= p.available} onClick={() => setQty(p, inCart + 1)} className="flex h-full w-9 items-center justify-center disabled:opacity-40">
+                      <button aria-label={`Add one ${p.name}`} disabled={inCart >= p.available}
+                        onClick={(e) => {
+                          setQty(p, inCart + 1);
+                          flyToBasket(e.currentTarget);
+                        }} className="flex h-full w-9 items-center justify-center disabled:opacity-40">
                         <Plus size={15} aria-hidden="true" />
                       </button>
                     </div>
