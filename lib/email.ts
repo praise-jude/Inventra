@@ -2,7 +2,9 @@ import "server-only";
 import { Resend } from "resend";
 import { formatMoney } from "@/lib/currency";
 
-const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL ?? "billing@inventra.app";
+// Falls back to an address on our own verified Resend domain, so a missing
+// variable never makes mail leave from a domain Resend hasn't verified.
+const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL ?? "billing@royalinventra.com.ng";
 
 function getResend(): Resend | null {
   const apiKey = process.env.RESEND_API_KEY;
@@ -19,6 +21,7 @@ async function sendEmail(input: { to: string; subject: string; html: string }): 
     console.warn(`[Inventra] RESEND_API_KEY not set — skipped email "${input.subject}" to ${input.to}`);
     return;
   }
+  if (!process.env.RESEND_FROM_EMAIL) console.warn(`[Inventra] RESEND_FROM_EMAIL not set — sending from ${FROM_ADDRESS}`);
   try {
     await resend.emails.send({ from: FROM_ADDRESS, to: input.to, subject: input.subject, html: input.html });
   } catch (err) {
