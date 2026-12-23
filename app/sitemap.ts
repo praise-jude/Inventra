@@ -7,7 +7,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.royalinventra.c
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const routes = ["/", "/api-platform", "/download", "/login", "/signup", "/privacy", "/terms", "/api-docs"];
+  const routes = ["/", "/api-platform", "/download", "/login", "/signup", "/about", "/privacy", "/terms", "/api-docs"];
   const pages: MetadataRoute.Sitemap = routes.map((route) => ({
     url: `${siteUrl}${route}`,
     lastModified: new Date(),

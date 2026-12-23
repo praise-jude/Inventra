@@ -9,6 +9,7 @@ const AUTH_ROUTES = [
   "/auth/callback",
   "/accept-invite",
   "/terms",
+  "/about",
   "/privacy",
   "/api-docs",
   // Public API Platform catalogue + pricing (the in-app /developers area

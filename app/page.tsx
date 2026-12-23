@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { LandingPage } from "@/components/marketing/LandingPage";
 import { PLANS } from "@/lib/billing-plans";
+import { FAQS } from "@/lib/faqs";
 
 const HOME_TITLE = "Royal Inventra: Inventory & POS Software in Nigeria";
 
@@ -80,6 +81,13 @@ const jsonLd = {
   sameAs: ["https://x.com/royalinventra"],
 };
 
+// The FAQ on the page, as questions and answers Google and AI assistants can read.
+const faqLd = {
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  mainEntity: FAQS.map((f) => ({ "@type": "Question", name: f.q, acceptedAnswer: { "@type": "Answer", text: f.a } })),
+};
+
 export default async function RootPage() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
@@ -90,6 +98,10 @@ export default async function RootPage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
       <LandingPage />
     </>

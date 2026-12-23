@@ -143,11 +143,26 @@ export default function PrivacyPage() {
         </section>
 
         <section>
-          <h2 className="mb-1.5 text-[15px] font-semibold text-text">Your rights</h2>
+          <h2 className="mb-1.5 text-[15px] font-semibold text-text">Your rights under the Nigeria Data Protection Act</h2>
           <p>
+            We handle personal data in line with the Nigeria Data Protection Act 2023 (NDPA) and the
+            General Application and Implementation Directive (GAID 2025) of the Nigeria Data
+            Protection Commission (NDPC). You have the right to:
+          </p>
+          <ul className="mt-2 list-disc space-y-1 pl-5">
+            <li>access your data and get a copy of it;</li>
+            <li>correct data that is wrong or incomplete;</li>
+            <li>have your data deleted when we no longer need to keep it;</li>
+            <li>object to, or ask us to restrict, how we use it, including for marketing;</li>
+            <li>withdraw your consent at any time (this doesn&apos;t affect what was done before);</li>
+            <li>receive your data in a common format to move it to another service;</li>
+            <li>complain to the Nigeria Data Protection Commission (NDPC) at ndpc.gov.ng.</li>
+          </ul>
+          <p className="mt-2">
             You can access, correct, or export most of your data directly within the app
-            (Settings). You may also contact us to request a copy of your data, a correction, or
-            deletion of your account.
+            (Settings). For anything else, email privacy@royalinventra.com.ng from the email on
+            your account; we reply within 30 days. Please tell us first if you are unhappy, so we
+            can put it right.
           </p>
         </section>
 
