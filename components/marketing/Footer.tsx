@@ -50,7 +50,7 @@ const COLUMNS = [
       { label: "About us", href: "/about" },
       { label: "API Platform", href: "/api-platform" },
       { label: "Documentation", href: "/api-docs" },
-      { label: "Support", href: "/support" },
+      { label: "Support", href: "/about#help" },
       { label: "Sign in", href: "/login" },
       { label: "Start free", href: "/signup" },
     ],

@@ -18,7 +18,7 @@ import { errorMessage } from "@/lib/user-error";
 // fully server-rendered per request.
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<h1 className="mb-1.5 text-2xl font-bold tracking-tight">Welcome back</h1>}>
       <LoginForm />
     </Suspense>
   );
