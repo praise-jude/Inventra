@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { FAQS } from "@/lib/faqs";
 
@@ -31,29 +30,21 @@ export function FAQ() {
                 className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left"
               >
                 <span className="text-[14.5px] font-semibold text-text">{f.q}</span>
-                <motion.span
-                  animate={{ rotate: isOpen ? 180 : 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="shrink-0 text-faint"
-                >
+                <span className={`shrink-0 text-faint transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}>
                   <ChevronDown size={18} />
-                </motion.span>
+                </span>
               </button>
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    id={`faq-panel-${i}`}
-                    role="region"
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: "auto", opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                    className="overflow-hidden"
-                  >
-                    <p className="px-5 pb-4 text-[13.5px] leading-relaxed text-text-2">{f.a}</p>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* Opens and closes with a CSS grid-row transition; closed answers stay in the page for search engines. */}
+              <div
+                id={`faq-panel-${i}`}
+                role="region"
+                aria-hidden={!isOpen}
+                className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+              >
+                <div className="overflow-hidden">
+                  <p className="px-5 pb-4 text-[13.5px] leading-relaxed text-text-2">{f.a}</p>
+                </div>
+              </div>
             </div>
           );
         })}

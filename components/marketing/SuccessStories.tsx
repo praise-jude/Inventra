@@ -1,8 +1,7 @@
 "use client";
 
 import { CheckCircle2, XCircle } from "lucide-react";
-import { motion } from "framer-motion";
-import { MotionSection, MotionStagger, fadeUpItem } from "./MotionSection";
+import { MotionSection, MotionStagger } from "./MotionSection";
 
 interface StoryCard {
   industry: string;
@@ -38,9 +37,8 @@ export function SuccessStories() {
 
         <MotionStagger className="mt-12 grid gap-6 sm:grid-cols-2">
           {STORIES.map((s) => (
-            <motion.div
+            <div
               key={s.industry}
-              variants={fadeUpItem}
               className="rounded-2xl border border-border bg-surface/70 p-6 shadow-[var(--shadow-sm)] backdrop-blur transition-shadow duration-300 hover:shadow-lg sm:p-8"
             >
               <h3 className="text-[16px] font-bold text-text">{s.industry}</h3>
@@ -68,7 +66,7 @@ export function SuccessStories() {
                   </ul>
                 </div>
               </div>
-            </motion.div>
+            </div>
           ))}
         </MotionStagger>
       </div>

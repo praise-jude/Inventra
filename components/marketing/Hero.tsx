@@ -1,18 +1,9 @@
-"use client";
-
-import { motion } from "framer-motion";
+// Plain HTML and CSS (no JavaScript): the headline is the largest thing on a
+// phone screen, so it must be drawn with the page. Waiting for an animation
+// library made Google's phone test measure it at ~7 seconds.
 import Link from "next/link";
 import { ArrowRight, PlayCircle, Package, TrendingUp, AlertTriangle, Boxes } from "lucide-react";
 import { SalesBars, RevenueLine } from "./charts";
-
-const container = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.12, delayChildren: 0.05 } },
-};
-const item = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] as const } },
-};
 
 export function Hero() {
   return (
@@ -33,20 +24,15 @@ export function Hero() {
       </div>
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12">
-        {/* initial={false}: the headline is drawn with the page (no fade-in). It is the
-            largest thing on a phone screen, and waiting for JavaScript to fade it in
-            made Google's phone test measure it at ~7 seconds. */}
-        <motion.div variants={container} initial={false} animate="show">
-          <motion.div
-            variants={item}
+        <div>
+          <div
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3.5 py-1.5 text-[13px] font-semibold text-text-2 shadow-[var(--shadow-sm)] backdrop-blur"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-green" />
             Inventory, POS &amp; automatic payments for Nigerian shops
-          </motion.div>
+          </div>
 
-          <motion.h1
-            variants={item}
+          <h1
             className="text-[40px] font-extrabold leading-[1.08] tracking-tight text-text sm:text-[52px] lg:text-[56px]"
           >
             Run Your Entire Business{" "}
@@ -56,14 +42,14 @@ export function Hero() {
             >
               From One Dashboard
             </span>
-          </motion.h1>
+          </h1>
 
-          <motion.p variants={item} className="mt-6 max-w-xl text-[17px] leading-relaxed text-text-2 sm:text-[18px]">
+          <p className="mt-6 max-w-xl text-[17px] leading-relaxed text-text-2 sm:text-[18px]">
             Track inventory, manage sales, monitor stock, generate invoices, accept payments, and
             grow your business with Inventra.
-          </motion.p>
+          </p>
 
-          <motion.div variants={item} className="mt-9 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-9 flex flex-col gap-3 sm:flex-row">
             <Link
               href="/signup"
               className="inline-flex h-[52px] items-center justify-center gap-2 rounded-[10px] bg-accent px-6 text-[15px] font-semibold text-white shadow-[var(--shadow)] transition-[filter,transform] hover:-translate-y-0.5 hover:brightness-[1.06]"
@@ -78,19 +64,14 @@ export function Hero() {
               <PlayCircle size={18} />
               Watch Demo
             </a>
-          </motion.div>
+          </div>
 
-          <motion.p variants={item} className="mt-7 text-[13px] text-faint">
+          <p className="mt-7 text-[13px] text-faint">
             No credit card required &middot; Free plan, no time limit &middot; Upgrade anytime
-          </motion.p>
-        </motion.div>
+          </p>
+        </div>
 
-        <motion.div
-          initial={{ scale: 0.97, y: 16 }}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-          className="relative mx-auto w-full max-w-[560px]"
-        >
+        <div className="animate-hero-in relative mx-auto w-full max-w-[560px]">
           {/* Dashboard mockup */}
           <div className="relative rounded-2xl border border-border bg-surface p-4 shadow-[var(--shadow-lg)] sm:p-5">
             <div className="mb-4 flex items-center justify-between">
@@ -131,10 +112,7 @@ export function Hero() {
           </div>
 
           {/* Floating card: low stock alert */}
-          <motion.div
-            animate={{ y: [0, -10, 0] }}
-            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }}
-            className="animate-fade-in absolute -left-8 top-10 hidden w-[190px] rounded-xl border border-border bg-surface p-3.5 shadow-[var(--shadow-lg)] sm:block"
+          <div className="animate-card-float absolute -left-8 top-10 hidden w-[190px] rounded-xl border border-border bg-surface p-3.5 shadow-[var(--shadow-lg)] sm:block"
           >
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-weak text-amber">
@@ -145,13 +123,12 @@ export function Hero() {
                 <p className="text-[11px] text-faint">6 items need reorder</p>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Floating card: profit */}
-          <motion.div
-            animate={{ y: [0, 10, 0] }}
-            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
-            className="absolute -bottom-8 -right-6 hidden w-[176px] rounded-xl border border-border bg-surface p-3.5 shadow-[var(--shadow-lg)] sm:block"
+          <div
+            className="animate-card-float absolute -bottom-8 -right-6 hidden w-[176px] rounded-xl border border-border bg-surface p-3.5 shadow-[var(--shadow-lg)] sm:block"
+            style={{ animationDuration: "6s", animationDirection: "reverse", animationDelay: "-0.5s" }}
           >
             <div className="flex items-center gap-2">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-green-weak text-green">
@@ -162,8 +139,8 @@ export function Hero() {
                 <p className="text-[13px] font-extrabold text-green">+₦912,400</p>
               </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </div>
       </div>
     </section>
   );

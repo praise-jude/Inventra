@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useInView, useMotionValue, useSpring } from "framer-motion";
 import {
   ShieldCheck,
   RefreshCw,
@@ -15,7 +14,7 @@ import {
   Smartphone,
 } from "lucide-react";
 import type { PublicPlatformStats } from "@/lib/queries/platform-stats";
-import { MotionSection, MotionStagger, fadeUpItem } from "./MotionSection";
+import { MotionSection, MotionStagger } from "./MotionSection";
 
 // Deliberately qualitative, not fabricated numbers — a product at this
 // stage doesn't have "10,000+ businesses" to cite honestly, and inventing
@@ -48,19 +47,34 @@ function formatCompact(n: number): string {
 
 function Counter({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-40px" });
-  const motionValue = useMotionValue(0);
-  const spring = useSpring(motionValue, { duration: 1800, bounce: 0 });
+  // The real number is in the page from the start; it counts up from 0 once it scrolls into view.
   const [display, setDisplay] = useState(() => formatCompact(value));
 
   useEffect(() => {
-    if (inView) motionValue.set(value);
-  }, [inView, value, motionValue]);
-
-  useEffect(() => {
-    const unsub = spring.on("change", (v) => setDisplay(formatCompact(v)));
-    return unsub;
-  }, [spring]);
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        io.disconnect();
+        const start = performance.now();
+        const tick = (now: number) => {
+          const t = Math.min(1, (now - start) / 1800);
+          setDisplay(formatCompact(value * (1 - Math.pow(1 - t, 3))));
+          if (t < 1) frame = requestAnimationFrame(tick);
+        };
+        frame = requestAnimationFrame(tick);
+      },
+      { rootMargin: "-40px" },
+    );
+    io.observe(el);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [value]);
 
   return <span ref={ref}>{display}</span>;
 }
@@ -93,9 +107,8 @@ export function Stats({ stats }: { stats: PublicPlatformStats }) {
 
         <MotionStagger className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {counters.map((c) => (
-            <motion.div
+            <div
               key={c.label}
-              variants={fadeUpItem}
               className="group rounded-2xl border border-border bg-surface/60 p-5 text-center shadow-[var(--shadow-sm)] backdrop-blur-md transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[var(--shadow-lg)] sm:p-6"
             >
               <span
@@ -108,7 +121,7 @@ export function Stats({ stats }: { stats: PublicPlatformStats }) {
                 <Counter value={roundedFloor(c.value)} />+
               </p>
               <p className="mt-1 text-[12px] font-medium text-text-2">{c.label}</p>
-            </motion.div>
+            </div>
           ))}
         </MotionStagger>
 

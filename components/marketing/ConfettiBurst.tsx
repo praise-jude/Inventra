@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import type { CSSProperties } from "react";
 
 const COLORS = ["#14b8a6", "#f59e0b", "#ef4444", "#3b82f6", "#a855f7", "#22c55e"];
 
@@ -30,8 +30,7 @@ function makeParticles(count: number): Particle[] {
 }
 
 // Purely decorative — no factual claims, so no discipline conflict here.
-// Hand-rolled with framer-motion (already a dependency) instead of pulling
-// in canvas-confetti for a one-off effect.
+// Plain CSS animation (globals.css .animate-confetti), no animation library.
 export function ConfettiBurst({ active }: { active: boolean }) {
   // Deliberately re-randomizing particle trajectories on every activation,
   // not reading `active` inside the callback.
@@ -39,21 +38,16 @@ export function ConfettiBurst({ active }: { active: boolean }) {
   const particles = useMemo(() => makeParticles(24), [active]);
 
   return (
-    <AnimatePresence>
-      {active && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center" aria-hidden="true">
-          {particles.map((p) => (
-            <motion.span
-              key={p.id}
-              initial={{ x: 0, y: 0, opacity: 1, scale: 1, rotate: 0 }}
-              animate={{ x: p.x, y: p.y, opacity: 0, scale: 0.6, rotate: p.rotate }}
-              transition={{ duration: 0.9, delay: p.delay, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute h-2 w-2 rounded-sm"
-              style={{ background: p.color }}
-            />
-          ))}
-        </div>
-      )}
-    </AnimatePresence>
+    active && (
+      <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center" aria-hidden="true">
+        {particles.map((p) => (
+          <span
+            key={p.id}
+            className="animate-confetti absolute h-2 w-2 rounded-sm"
+            style={{ background: p.color, animationDelay: `${p.delay}s`, "--x": `${p.x}px`, "--y": `${p.y}px`, "--r": `${p.rotate}deg` } as CSSProperties}
+          />
+        ))}
+      </div>
+    )
   );
 }

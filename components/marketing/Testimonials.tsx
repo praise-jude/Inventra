@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
 import { Star, ChevronLeft, ChevronRight, Quote } from "lucide-react";
 import { MotionSection } from "./MotionSection";
 
@@ -59,14 +58,7 @@ export function Testimonials() {
         <MotionSection className="relative mt-12">
           <div className="overflow-hidden rounded-2xl border border-border bg-surface/70 p-8 shadow-[var(--shadow)] backdrop-blur transition-shadow duration-300 hover:shadow-lg sm:p-10">
             <Quote className="text-accent/25" size={36} aria-hidden="true" />
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, x: 24 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -24 }}
-                transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              >
+            <div key={index} className="animate-slide-fade-in">
                 <p className="mt-2 text-[18px] leading-relaxed text-text sm:text-[20px]">&ldquo;{t.quote}&rdquo;</p>
                 <div className="mt-6 flex items-center gap-3">
                   <span
@@ -86,8 +78,7 @@ export function Testimonials() {
                     ))}
                   </div>
                 </div>
-              </motion.div>
-            </AnimatePresence>
+            </div>
           </div>
 
           <div className="mt-6 flex items-center justify-center gap-4">

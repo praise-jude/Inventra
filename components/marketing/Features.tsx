@@ -36,8 +36,7 @@ import {
   Calculator,
   WifiOff,
 } from "lucide-react";
-import { MotionStagger, fadeUpItem } from "./MotionSection";
-import { motion } from "framer-motion";
+import { MotionStagger } from "./MotionSection";
 
 // Only features that work today. Before adding one here, check it exists in
 // the app: this list feeds what Google and customers are told we do.
@@ -93,9 +92,8 @@ export function Features() {
 
       <MotionStagger className="mt-14 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {FEATURES.map(({ icon: Icon, title, desc }) => (
-          <motion.div
+          <div
             key={title}
-            variants={fadeUpItem}
             className="group rounded-2xl border border-border bg-surface p-5 transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-accent/40 hover:shadow-[var(--shadow)]"
           >
             <span
@@ -106,7 +104,7 @@ export function Features() {
             </span>
             <h3 className="mt-4 text-[15.5px] font-bold text-text">{title}</h3>
             <p className="mt-1.5 text-[13.5px] leading-relaxed text-text-2">{desc}</p>
-          </motion.div>
+          </div>
         ))}
       </MotionStagger>
     </section>

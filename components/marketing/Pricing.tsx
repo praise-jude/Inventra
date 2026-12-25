@@ -3,8 +3,7 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { PLANS } from "@/lib/billing-plans";
-import { MotionStagger, fadeUpItem } from "./MotionSection";
-import { motion } from "framer-motion";
+import { MotionStagger } from "./MotionSection";
 
 function formatNaira(n: number) {
   return `₦${n.toLocaleString("en-US")}`;
@@ -24,9 +23,8 @@ export function Pricing() {
 
       <MotionStagger className="mx-auto mt-14 grid max-w-5xl grid-cols-1 gap-6 lg:grid-cols-3">
         {PLANS.map((plan) => (
-          <motion.div
+          <div
             key={plan.key}
-            variants={fadeUpItem}
             className={`relative flex flex-col rounded-2xl border p-7 ${
               plan.highlight
                 ? "border-accent bg-surface shadow-[var(--shadow-lg)] lg:-translate-y-3"
@@ -69,7 +67,7 @@ export function Pricing() {
             >
               {plan.key === "free" ? "Sign up free" : plan.cta}
             </Link>
-          </motion.div>
+          </div>
         ))}
       </MotionStagger>
     </section>
