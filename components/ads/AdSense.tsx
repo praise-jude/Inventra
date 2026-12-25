@@ -13,7 +13,7 @@ export function AdSense() {
     <Script
       id="adsense"
       async
-      strategy="afterInteractive"
+      strategy="lazyOnload" // after the page has loaded, so ads never slow the first view
       src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`}
       crossOrigin="anonymous"
     />

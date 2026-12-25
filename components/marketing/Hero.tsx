@@ -33,7 +33,10 @@ export function Hero() {
       </div>
 
       <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-16 px-5 sm:px-8 lg:grid-cols-2 lg:gap-12">
-        <motion.div variants={container} initial="hidden" animate="show">
+        {/* initial={false}: the headline is drawn with the page (no fade-in). It is the
+            largest thing on a phone screen, and waiting for JavaScript to fade it in
+            made Google's phone test measure it at ~7 seconds. */}
+        <motion.div variants={container} initial={false} animate="show">
           <motion.div
             variants={item}
             className="mb-6 inline-flex items-center gap-2 rounded-full border border-border bg-surface/80 px-3.5 py-1.5 text-[13px] font-semibold text-text-2 shadow-[var(--shadow-sm)] backdrop-blur"
@@ -83,8 +86,8 @@ export function Hero() {
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, scale: 0.94, y: 30 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
+          initial={{ scale: 0.97, y: 16 }}
+          animate={{ scale: 1, y: 0 }}
           transition={{ duration: 0.8, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
           className="relative mx-auto w-full max-w-[560px]"
         >
