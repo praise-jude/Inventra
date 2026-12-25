@@ -113,7 +113,7 @@ export default async function DevelopersOverviewPage() {
 {`curl -X POST ${process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.royalinventra.com.ng"}/api/v1/barcode/generate \\
   -H "Authorization: Bearer inv_test_..." \\
   -H "Content-Type: application/json" \\
-  -d '{"type":"qrcode","text":"https://royalinventra.com.ng","format":"png"}'`}
+  -d '{"type":"qrcode","text":"https://www.royalinventra.com.ng","format":"png"}'`}
         </pre>
       </Panel>
     </div>

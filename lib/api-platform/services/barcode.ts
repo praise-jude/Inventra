@@ -119,7 +119,7 @@ export const barcodeService: ServiceModule = {
       path: "/generate",
       summary: "Generate a barcode or QR code",
       description: "Returns an SVG string or a base64 PNG. Types: " + SYMBOLOGY_KEYS.join(", ") + ".",
-      body: { type: "qrcode", text: "https://royalinventra.com.ng/p/SKU-001", format: "png", scale: 4, errorCorrection: "M" },
+      body: { type: "qrcode", text: "https://www.royalinventra.com.ng/p/SKU-001", format: "png", scale: 4, errorCorrection: "M" },
       response: { type: "qrcode", format: "png", mimeType: "image/png", data: "iVBORw0KGgo…", dataUri: "data:image/png;base64,iVBOR…" },
       async handler(ctx) {
         const input = readRenderInput(await ctx.json());

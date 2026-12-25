@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://inventra.app";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.royalinventra.com.ng";
 
 const PRIVATE = ["/dashboard", "/admin", "/settings", "/api/", "/onboarding", "/account", "/billing"];
 const AI_BOTS = ["OAI-SearchBot", "ChatGPT-User", "GPTBot", "Bingbot", "Googlebot", "Google-Extended", "PerplexityBot", "Perplexity-User", "ClaudeBot", "Claude-SearchBot", "Claude-User", "Applebot"];
