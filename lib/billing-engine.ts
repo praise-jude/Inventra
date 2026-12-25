@@ -39,6 +39,12 @@ export async function recordSuccessfulCharge(
 ): Promise<void> {
   const { data: subscription } = await admin.from("subscriptions").select("*").eq("org_id", orgId).single();
   if (!subscription) return;
+  // The billing sweep and Paystack's webhook can both report the same charge:
+  // only the first one makes an invoice and moves the period on.
+  if (input.paystackReference) {
+    const { data: already } = await admin.from("invoices").select("id").eq("org_id", orgId).eq("paystack_reference", input.paystackReference).limit(1);
+    if (already?.length) return;
+  }
 
   const wasTrialing = subscription.status === "trialing";
   const now = new Date();
